@@ -21,6 +21,11 @@ interface BoosterLoadoutBarProps {
   onToggleBooster: (id: BoosterId) => void;
   onOpenShop: () => void;
   baseWinEstimate?: number;
+  dailyCoinMultiplier?: number;
+  dailyXpMultiplier?: number;
+  canClaimFreeDailyCoins?: boolean;
+  onQuickClaimDailyBooster?: () => void;
+  onOpenDailyBoosters?: () => void;
 }
 
 function getBoosterIcon(id: BoosterId, className = 'w-3.5 h-3.5') {
@@ -37,6 +42,11 @@ export const BoosterLoadoutBar: React.FC<BoosterLoadoutBarProps> = ({
   onToggleBooster,
   onOpenShop,
   baseWinEstimate = 1800,
+  dailyCoinMultiplier = 1,
+  dailyXpMultiplier = 1,
+  canClaimFreeDailyCoins = false,
+  onQuickClaimDailyBooster,
+  onOpenDailyBoosters,
 }) => {
   const estimate = estimateBoosterWinPayout(equippedIds, baseWinEstimate, 10);
   const totalOwned = Object.values(inventory).reduce((a, b) => a + b, 0);
@@ -63,9 +73,37 @@ export const BoosterLoadoutBar: React.FC<BoosterLoadoutBarProps> = ({
           <span className="text-[10px] font-num font-bold text-slate-400 tabular-nums">
             {equippedIds.length}/{MAX_EQUIPPED_BOOSTERS} ARMED
           </span>
+          {(dailyCoinMultiplier > 1 || dailyXpMultiplier > 1) && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playUiClick();
+                onOpenDailyBoosters?.();
+              }}
+              className="px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/60 text-amber-200 font-num font-black text-[9px] uppercase cursor-pointer"
+            >
+              DAILY {dailyCoinMultiplier > 1 ? `${dailyCoinMultiplier}X C` : ''}
+              {dailyCoinMultiplier > 1 && dailyXpMultiplier > 1 ? ' · ' : ''}
+              {dailyXpMultiplier > 1 ? `${dailyXpMultiplier}X XP` : ''}
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
+          {canClaimFreeDailyCoins && onQuickClaimDailyBooster && (
+            <button
+              type="button"
+              data-testid="btn-quick-claim-daily-15x"
+              onClick={() => {
+                soundFx.playCoinClaim();
+                onQuickClaimDailyBooster();
+              }}
+              className="px-2 py-1 arcade-chamfer-sm bg-gradient-to-r from-amber-300 to-yellow-400 hover:brightness-110 text-slate-950 font-num font-black text-[10px] uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0 shadow-md shadow-amber-500/25"
+            >
+              +FREE 1.5X COINS
+            </button>
+          )}
+
           <motion.div
             key={`${estimate.totalMultiplier}-${estimate.estimatedTotalCoins}`}
             initial={{ scale: 0.92, opacity: 0.7 }}

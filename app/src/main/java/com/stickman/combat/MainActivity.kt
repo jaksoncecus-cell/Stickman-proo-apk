@@ -1,16 +1,16 @@
 package com.stickman.combat
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.webkit.*
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -19,12 +19,39 @@ import androidx.webkit.WebViewAssetLoader
 class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
+    private var pendingTestNotificationAfterGrant = false
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && pendingTestNotificationAfterGrant) {
+            NotificationHelper.showNotification(
+                context = this,
+                title = "Alerts Enabled · 1.5X Boosters Ready!",
+                body = "You'll get notified about 1.5X Daily Coins, Rank Promotions, and Mystery Crates.",
+                channelType = NotificationHelper.CHANNEL_DAILY_REWARDS
+            )
+            NotificationHelper.scheduleDailyReminder(this, true)
+        }
+        pendingTestNotificationAfterGrant = false
+        notifyWebPermissionResult(granted)
+    }
+
+    private fun notifyWebPermissionResult(granted: Boolean) {
+        if (!::webView.isInitialized) return
+        webView.post {
+            webView.evaluateJavascript(
+                "window.__onAndroidNotificationPermissionResult && window.__onAndroidNotificationPermissionResult($granted);",
+                null
+            )
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Enable edge-to-edge immersive full-screen
+        NotificationHelper.ensureChannels(this)
         enableImmersiveMode()
 
         webView = WebView(this).apply {
@@ -45,7 +72,8 @@ class MainActivity : ComponentActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
 
-            // Official WebViewAssetLoader to serve bundled web assets over https://appassets.androidplatform.net/assets/
+            addJavascriptInterface(AndroidNotificationsBridge(), "AndroidNotifications")
+
             val assetLoader = WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this@MainActivity))
                 .build()
@@ -70,18 +98,18 @@ class MainActivity : ComponentActivity() {
 
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                    Log.d("StickmanCombatJS", "${consoleMessage.message()} -- line ${consoleMessage.lineNumber()} of ${consoleMessage.sourceId()}")
+                    Log.d(
+                        "StickmanCombatJS",
+                        "${consoleMessage.message()} -- line ${consoleMessage.lineNumber()} of ${consoleMessage.sourceId()}"
+                    )
                     return true
                 }
             }
         }
 
         setContentView(webView)
-
-        // Load the complete Stickman Combat game
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
 
-        // Handle Back button
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) {
@@ -92,6 +120,62 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    private inner class AndroidNotificationsBridge {
+        @JavascriptInterface
+        fun isAndroidApp(): Boolean = true
+
+        @JavascriptInterface
+        fun hasPermission(): Boolean = NotificationHelper.hasPermission(this@MainActivity)
+
+        @JavascriptInterface
+        fun requestPermission(sendWelcomeIfGranted: Boolean) {
+            runOnUiThread {
+                if (NotificationHelper.hasPermission(this@MainActivity)) {
+                    if (sendWelcomeIfGranted) {
+                        NotificationHelper.showNotification(
+                            context = this@MainActivity,
+                            title = "Alerts Active · 1.5X Daily Boosters",
+                            body = "Daily booster & arena milestone notifications are turned on!",
+                            channelType = NotificationHelper.CHANNEL_DAILY_REWARDS
+                        )
+                    }
+                    notifyWebPermissionResult(true)
+                    return@runOnUiThread
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pendingTestNotificationAfterGrant = sendWelcomeIfGranted
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    notifyWebPermissionResult(true)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun showNotification(title: String, body: String, channelType: String) {
+            runOnUiThread {
+                NotificationHelper.showNotification(
+                    context = this@MainActivity,
+                    title = title,
+                    body = body,
+                    channelType = channelType
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun scheduleDailyReminder(enabled: Boolean, title: String, body: String) {
+            runOnUiThread {
+                NotificationHelper.scheduleDailyReminder(
+                    context = this@MainActivity,
+                    enabled = enabled,
+                    title = title,
+                    body = body
+                )
+            }
+        }
     }
 
     private fun enableImmersiveMode() {

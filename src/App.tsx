@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   Volume2,
   VolumeX,
+  Bell,
 } from 'lucide-react';
 import {
   calculateHitReaction,
@@ -117,6 +118,7 @@ import {
   RankDefinition,
   RANKS,
   OPPONENT_CHARACTERS,
+  getCurrentRank,
 } from './game/ranks';
 import {
   CharacterId,
@@ -795,6 +797,7 @@ import { DailyRewardsHubModal } from './components/DailyRewardsHubModal';
 import { SupplyWheelModal } from './components/SupplyWheelModal';
 import { VictoryCrateModal } from './components/VictoryCrateModal';
 import { BoosterShopModal } from './components/BoosterShopModal';
+import { NotificationsModal } from './components/NotificationsModal';
 import { stepHudGhostHp } from './game/uiPresentation';
 import { soundFx } from './game/soundEffects';
 import {
@@ -810,6 +813,8 @@ import {
 import {
   RetentionState,
   CrateRarity,
+  DailyBoosterId,
+  DailyBoosterDefinition,
   loadRetentionState,
   saveRetentionState,
   resetRetentionState,
@@ -836,7 +841,28 @@ import {
   MatchMicroBonus,
   getLocalDateKey,
   getStreakHeatInfo,
+  claimFreeDailyBooster,
+  activateDailyBoosterWithCoins,
+  getCombinedDailyBoosterMultipliers,
+  canClaimFreeDailyBooster,
 } from './game/retention';
+import {
+  NotificationCenterState,
+  NotificationActionTarget,
+  GameNotificationItem,
+  loadNotificationState,
+  saveNotificationState,
+  pushNotification,
+  syncDailyNotifications,
+  syncAndroidDailyReminderSchedule,
+  requestSystemNotificationPermission,
+  hasSystemNotificationPermission,
+  isAndroidNotificationBridgeAvailable,
+  markAllNotificationsRead,
+  markNotificationRead,
+  clearAllNotifications,
+  getUnreadNotificationCount,
+} from './game/notifications';
 
 const MAX_HP = 1000;
 
@@ -1182,16 +1208,30 @@ export default function App() {
     usedCoinFever?: boolean;
     boosterPayout?: BoosterMatchPayout | null;
     earnedBooster?: { id: BoosterId; count: number } | null;
+    dailyBoosterBonus?: {
+      coinMultiplier: number;
+      xpMultiplier: number;
+      crateMultiplier: number;
+      bonusCoins: number;
+      bonusXp: number;
+    } | null;
   }>({ won: false, rewards: null });
 
   const [retention, setRetention] = useState<RetentionState>(() => loadRetentionState());
   const retentionRef = useRef<RetentionState>(retention);
   retentionRef.current = retention;
   const [showRewardsHub, setShowRewardsHub] = useState<boolean>(false);
-  const [rewardsHubTab, setRewardsHubTab] = useState<'missions' | 'career' | 'achievements'>('missions');
+  const [rewardsHubTab, setRewardsHubTab] = useState<'missions' | 'boosters' | 'career' | 'achievements'>('missions');
   const [showSupplyWheel, setShowSupplyWheel] = useState<boolean>(false);
   const [showVictoryCrate, setShowVictoryCrate] = useState<boolean>(false);
   const [showBoosterShop, setShowBoosterShop] = useState<boolean>(false);
+  const [notificationState, setNotificationState] = useState<NotificationCenterState>(() => loadNotificationState());
+  const notificationStateRef = useRef<NotificationCenterState>(notificationState);
+  notificationStateRef.current = notificationState;
+  const [showNotificationsModal, setShowNotificationsModal] = useState<boolean>(false);
+  const [hasOsNotificationPerm, setHasOsNotificationPerm] = useState<boolean>(() => hasSystemNotificationPermission());
+  const isAndroidAppEnv = isAndroidNotificationBridgeAvailable();
+  const dailyBootAlertShownRef = useRef<boolean>(false);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => soundFx.isMuted());
 
   const maxComboRef = useRef<number>(0);
@@ -1241,6 +1281,26 @@ export default function App() {
     }
     prevUltMeterRef.current = ultMeter;
   }, [ultMeter, screen]);
+
+  useEffect(() => {
+    const todayKey = getLocalDateKey();
+    const syncedNotifs = syncDailyNotifications(notificationStateRef.current, retentionRef.current, todayKey);
+    notificationStateRef.current = syncedNotifs;
+    setNotificationState(syncedNotifs);
+    setHasOsNotificationPerm(hasSystemNotificationPermission());
+  }, []);
+
+  useEffect(() => {
+    if (isLoading || screen !== 'home' || dailyBootAlertShownRef.current) return;
+    dailyBootAlertShownRef.current = true;
+    const todayKey = getLocalDateKey();
+    if (notificationStateRef.current.enabled && canClaimFreeDailyBooster(retentionRef.current, todayKey)) {
+      const timer = window.setTimeout(() => {
+        showFloatingText('DAILY ALERT: FREE 1.5X COINS BOOSTER READY!');
+      }, 450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isLoading, screen, showFloatingText]);
 
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth || 800 : 800,
@@ -1730,6 +1790,160 @@ export default function App() {
     retentionRef.current = nextRet;
     return { success: true, cost: res.cost, quantityAdded: res.quantityAdded };
   }, []);
+
+  const triggerGameNotification = useCallback(
+    (
+      title: string,
+      body: string,
+      category: 'booster' | 'reward' | 'milestone' | 'reminder',
+      actionTarget?: NotificationActionTarget,
+      toastText?: string
+    ) => {
+      const res = pushNotification(notificationStateRef.current, {
+        title,
+        body,
+        category,
+        actionTarget,
+      });
+      notificationStateRef.current = res.nextState;
+      setNotificationState(res.nextState);
+      if (toastText) {
+        showFloatingText(toastText);
+      }
+    },
+    [showFloatingText]
+  );
+
+  const handleClaimFreeDailyBooster = useCallback((): DailyBoosterDefinition | null => {
+    const res = claimFreeDailyBooster(retentionRef.current, getLocalDateKey());
+    if (!res.booster) return null;
+    setRetention(res.nextState);
+    retentionRef.current = res.nextState;
+    soundFx.playBoosterSurge();
+    triggerGameNotification(
+      '1.5X COINS DAILY BOOSTER ACTIVE!',
+      `Your FREE ${res.booster.name} is active for the next ${res.booster.matchesGranted} Ranked matches.`,
+      'booster',
+      'boosters',
+      'FREE 1.5X COINS BOOSTER ACTIVATED!'
+    );
+    return res.booster;
+  }, [triggerGameNotification]);
+
+  const handleActivateDailyBooster = useCallback(
+    (id: DailyBoosterId) => {
+      const res = activateDailyBoosterWithCoins(
+        retentionRef.current,
+        profileRef.current.coins,
+        id,
+        getLocalDateKey()
+      );
+      if (!res.success || !res.booster) {
+        return { success: false, booster: res.booster, cost: res.cost };
+      }
+      if (res.cost > 0) {
+        const nextProfile: PlayerProfile = {
+          ...profileRef.current,
+          coins: res.nextCoins,
+        };
+        saveProfile(nextProfile);
+        setProfile(nextProfile);
+        profileRef.current = nextProfile;
+      }
+      setRetention(res.nextState);
+      retentionRef.current = res.nextState;
+      soundFx.playBoosterBuy();
+      triggerGameNotification(
+        `${res.booster.shortLabel} DAILY BOOSTER ACTIVE!`,
+        `${res.booster.name} active for ${res.booster.matchesGranted} Ranked matches. ${res.booster.description}`,
+        'booster',
+        'boosters',
+        `${res.booster.shortLabel} ACTIVATED!`
+      );
+      return { success: true, booster: res.booster, cost: res.cost };
+    },
+    [triggerGameNotification]
+  );
+
+  const handleToggleNotificationsEnabled = useCallback(() => {
+    const nextEnabled = !notificationStateRef.current.enabled;
+    const next: NotificationCenterState = {
+      ...notificationStateRef.current,
+      enabled: nextEnabled,
+    };
+    saveNotificationState(next);
+    syncAndroidDailyReminderSchedule(next);
+    notificationStateRef.current = next;
+    setNotificationState(next);
+    showFloatingText(nextEnabled ? 'ARENA NOTIFICATIONS ENABLED' : 'ARENA NOTIFICATIONS PAUSED');
+  }, [showFloatingText]);
+
+  const handleToggleDailyReminder = useCallback(() => {
+    const nextDaily = !notificationStateRef.current.dailyReminderEnabled;
+    const next: NotificationCenterState = {
+      ...notificationStateRef.current,
+      dailyReminderEnabled: nextDaily,
+    };
+    saveNotificationState(next);
+    syncAndroidDailyReminderSchedule(next);
+    notificationStateRef.current = next;
+    setNotificationState(next);
+    showFloatingText(nextDaily ? 'DAILY 1.5X REMINDER ON' : 'DAILY 1.5X REMINDER OFF');
+  }, [showFloatingText]);
+
+  const handleRequestNotificationPermission = useCallback(async () => {
+    const granted = await requestSystemNotificationPermission(true);
+    setHasOsNotificationPerm(granted);
+    if (granted) {
+      syncAndroidDailyReminderSchedule(notificationStateRef.current);
+      showFloatingText('DEVICE NOTIFICATIONS ALLOWED!');
+    } else {
+      showFloatingText('DEVICE NOTIFICATION PERMISSION DENIED');
+    }
+  }, [showFloatingText]);
+
+  const handleSendTestNotification = useCallback(() => {
+    triggerGameNotification(
+      '1.5X COINS & ARENA ALERTS READY',
+      'Test alert delivered! You will receive alerts for Daily Boosters, Crates, and Rank Ups.',
+      'reminder',
+      'boosters',
+      'TEST NOTIFICATION SENT!'
+    );
+  }, [triggerGameNotification]);
+
+  const handleMarkAllNotificationsRead = useCallback(() => {
+    const next = markAllNotificationsRead(notificationStateRef.current);
+    notificationStateRef.current = next;
+    setNotificationState(next);
+  }, []);
+
+  const handleClearNotifications = useCallback(() => {
+    const next = clearAllNotifications(notificationStateRef.current);
+    notificationStateRef.current = next;
+    setNotificationState(next);
+  }, []);
+
+  const handleNotificationAction = useCallback(
+    (item: GameNotificationItem, target?: NotificationActionTarget) => {
+      const next = markNotificationRead(notificationStateRef.current, item.id);
+      notificationStateRef.current = next;
+      setNotificationState(next);
+      setShowNotificationsModal(false);
+      if (target === 'boosters') {
+        setRewardsHubTab('boosters');
+        setShowRewardsHub(true);
+      } else if (target === 'missions') {
+        setRewardsHubTab('missions');
+        setShowRewardsHub(true);
+      } else if (target === 'crates') {
+        setShowVictoryCrate(true);
+      } else if (target === 'wheel') {
+        setShowSupplyWheel(true);
+      }
+    },
+    []
+  );
 
   const resetDisplayDefaults = useCallback(() => {
     const isSmall = typeof window !== 'undefined' && (window.innerWidth <= 768 || window.innerHeight <= 480);
@@ -25034,32 +25248,70 @@ export default function App() {
             setRetention(finalRetention);
             retentionRef.current = finalRetention;
 
+            const dailyMults = retentionOut.dailyBoosterMultipliers;
+            const dailyComboMult = matchTypeRef.current === 'ranked' ? dailyMults.comboMultiplier : 1;
+
             const feverBaseBonus = retentionOut.usedCoinFever ? results.coinsEarned : 0;
-            const effectiveStyleBonusCoins = retentionOut.usedCoinFever ? styleBonusCoins * 2 : styleBonusCoins;
+            const effectiveStyleBonusCoins = Math.round(
+              (retentionOut.usedCoinFever ? styleBonusCoins * 2 : styleBonusCoins) * dailyComboMult
+            );
+            const effectiveLiveComboCoins = Math.round(liveComboCoins * dailyComboMult);
             const combinedMicroBonuses: MatchMicroBonus[] =
-              liveComboCoins > 0
-                ? [...retentionOut.microBonuses, { id: 'combo_fever_coins', label: 'COMBO FEVER PAYOUT', coins: liveComboCoins }]
+              effectiveLiveComboCoins > 0
+                ? [...retentionOut.microBonuses, { id: 'combo_fever_coins', label: 'COMBO FEVER PAYOUT', coins: effectiveLiveComboCoins }]
                 : retentionOut.microBonuses;
+
+            const dailyCoinBase =
+              results.coinsEarned +
+              feverBaseBonus +
+              effectiveStyleBonusCoins +
+              retentionOut.microBonusCoinsTotal +
+              effectiveLiveComboCoins;
+            const dailyBonusCoins =
+              matchTypeRef.current === 'ranked' && dailyMults.coinMultiplier > 1
+                ? Math.round(dailyCoinBase * (dailyMults.coinMultiplier - 1))
+                : 0;
+            const dailyBonusXp =
+              matchTypeRef.current === 'ranked' && results.xpEarned > 0 && dailyMults.xpMultiplier > 1
+                ? Math.round(results.xpEarned * (dailyMults.xpMultiplier - 1))
+                : 0;
 
             const extraCoins =
               feverBaseBonus +
               effectiveStyleBonusCoins +
               retentionOut.microBonusCoinsTotal +
-              liveComboCoins +
-              boosterPayout.extraCoinsAwarded;
+              effectiveLiveComboCoins +
+              boosterPayout.extraCoinsAwarded +
+              dailyBonusCoins;
+            const finalXp = Math.max(0, updatedProfileWithShield.xp + dailyBonusXp);
+            const finalRank = getCurrentRank(finalXp);
             const finalProfile: PlayerProfile =
-              extraCoins > 0
-                ? { ...updatedProfileWithShield, coins: updatedProfileWithShield.coins + extraCoins }
+              extraCoins > 0 || dailyBonusXp > 0
+                ? {
+                    ...updatedProfileWithShield,
+                    coins: updatedProfileWithShield.coins + extraCoins,
+                    xp: finalXp,
+                    rankId: finalRank.id,
+                  }
                 : updatedProfileWithShield;
-            if (extraCoins > 0) {
+            if (extraCoins > 0 || dailyBonusXp > 0) {
               saveProfile(finalProfile);
             }
 
             const finalResults: MatchRewardResult = {
               ...results,
+              xpEarned: results.xpEarned + dailyBonusXp,
               coinsEarned: results.coinsEarned + feverBaseBonus,
+              newRank: finalRank,
+              didRankUp: finalRank.id > results.oldRank.id,
+              didDerank: finalRank.id < results.oldRank.id,
               updatedProfile: finalProfile,
             };
+
+            const hasDailyBonusStrip =
+              matchTypeRef.current === 'ranked' &&
+              dailyMults.activeIds.length > 0 &&
+              (dailyMults.coinMultiplier > 1 || dailyMults.xpMultiplier > 1 || dailyMults.crateMultiplier > 1);
 
             setProfile(finalProfile);
             profileRef.current = finalProfile;
@@ -25083,7 +25335,39 @@ export default function App() {
               usedCoinFever: retentionOut.usedCoinFever,
               boosterPayout: boosterPayout.extraCoinsAwarded > 0 ? boosterPayout : null,
               earnedBooster: retentionOut.earnedBooster,
+              dailyBoosterBonus: hasDailyBonusStrip
+                ? {
+                    coinMultiplier: dailyMults.coinMultiplier,
+                    xpMultiplier: dailyMults.xpMultiplier,
+                    crateMultiplier: dailyMults.crateMultiplier,
+                    bonusCoins: dailyBonusCoins,
+                    bonusXp: dailyBonusXp,
+                  }
+                : null,
             });
+            if (finalResults.didRankUp) {
+              triggerGameNotification(
+                `RANK UP: ${finalResults.newRank.name.toUpperCase()}!`,
+                `Promoted after defeating ${opponentInfoRef.current.username}. Keep climbing!`,
+                'milestone'
+              );
+            }
+            if (retentionOut.earnedCrate) {
+              triggerGameNotification(
+                `${retentionOut.earnedCrate.toUpperCase()} MYSTERY CRATE EARNED!`,
+                'Open your Victory Crate Vault for Coins, Spin Tokens, and Boosters.',
+                'milestone',
+                'crates'
+              );
+            }
+            if (retentionOut.newlyCompletedQuests.length > 0) {
+              triggerGameNotification(
+                'DAILY QUEST COMPLETE!',
+                `${retentionOut.newlyCompletedQuests.length} quest reward${retentionOut.newlyCompletedQuests.length > 1 ? 's' : ''} ready to claim.`,
+                'reward',
+                'missions'
+              );
+            }
             setShowPostMatch(true);
             if (streakSavedByShield) {
               soundFx.playShieldSave();
@@ -35058,7 +35342,103 @@ export default function App() {
               )}
             </div>
 
-            {/* 5. DISPLAY RESET & DANGER ZONE */}
+            {/* 5. NOTIFICATIONS & DAILY BOOSTER REMINDERS */}
+            <div className="pt-4 border-t border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-sm font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                  <Bell className="w-4 h-4 text-sky-400" />
+                  Notifications &amp; Daily 1.5X Alerts
+                </span>
+                <span className={`font-num text-[10px] font-bold uppercase ${hasOsNotificationPerm ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  {hasOsNotificationPerm ? 'DEVICE PUSH ON' : 'PERMISSION NEEDED'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <div className="text-xs font-display font-bold uppercase tracking-wider text-slate-200">
+                    Arena &amp; Booster Alerts
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Alerts for 1.5X Daily Boosters, Victory Crates, and Rank promotions.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={notificationState.enabled}
+                  onClick={handleToggleNotificationsEnabled}
+                  aria-label="Toggle arena notifications"
+                  className={`relative w-12 h-6 rounded-md transition-colors shrink-0 cursor-pointer border ${
+                    notificationState.enabled ? 'bg-sky-500 border-sky-300' : 'bg-slate-900 border-white/15'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-4 h-4 bg-white rounded-sm transition-transform ${
+                      notificationState.enabled ? 'translate-x-6.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <div className="text-xs font-display font-bold uppercase tracking-wider text-amber-300">
+                    Daily 1.5X Coin Reminder
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Remind daily when fresh 1.5X Coin Boosters and Login Drops reset.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={notificationState.dailyReminderEnabled}
+                  onClick={handleToggleDailyReminder}
+                  aria-label="Toggle daily booster reminder"
+                  className={`relative w-12 h-6 rounded-md transition-colors shrink-0 cursor-pointer border ${
+                    notificationState.dailyReminderEnabled ? 'bg-amber-400 border-amber-200' : 'bg-slate-900 border-white/15'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-4 h-4 bg-white rounded-sm transition-transform ${
+                      notificationState.dailyReminderEnabled ? 'translate-x-6.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {!hasOsNotificationPerm && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRequestNotificationPermission()}
+                    className="arcade-chamfer-sm flex-1 py-2 px-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-xs uppercase tracking-wider transition-all cursor-pointer"
+                  >
+                    Allow Device Alerts
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettings(false);
+                    setShowNotificationsModal(true);
+                  }}
+                  className="arcade-chamfer-sm flex-1 py-2 px-3 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-display font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Open Alerts ({getUnreadNotificationCount(notificationState)})
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendTestNotification}
+                  className="arcade-chamfer-sm py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-white/15 text-slate-200 font-display font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Test Alert
+                </button>
+              </div>
+            </div>
+
+            {/* 6. DISPLAY RESET & DANGER ZONE */}
             <div className="pt-4 border-t border-white/10 space-y-3">
               <button
                 type="button"
@@ -35196,12 +35576,21 @@ export default function App() {
           graphicsQuality={graphicsQuality}
           retention={retention}
           unclaimedRetentionCount={countUnclaimedRetentionItems(retention)}
+          unreadNotificationsCount={getUnreadNotificationCount(notificationState)}
           sfxMuted={sfxMuted}
           onToggleSfx={toggleSfx}
           onOpenMissions={() => {
             setRewardsHubTab('missions');
             setShowRewardsHub(true);
           }}
+          onOpenDailyBoosters={() => {
+            setRewardsHubTab('boosters');
+            setShowRewardsHub(true);
+          }}
+          onQuickClaimDailyBooster={() => {
+            handleClaimFreeDailyBooster();
+          }}
+          onOpenNotifications={() => setShowNotificationsModal(true)}
           onOpenCareer={() => {
             setRewardsHubTab('career');
             setShowRewardsHub(true);
@@ -35425,14 +35814,19 @@ export default function App() {
                         {ARENA_MAPS[activeMapId].shortName}
                       </strong>
                     </span>
-                    {activeMatchBoostersRef.current.length > 0 && (
-                      <>
-                        <span className="text-slate-600">·</span>
-                        <span className="text-fuchsia-300 font-black tabular-nums">
-                          {estimateBoosterWinPayout(activeMatchBoostersRef.current).totalMultiplier}X BOOST
-                        </span>
-                      </>
-                    )}
+                    {(activeMatchBoostersRef.current.length > 0 || getCombinedDailyBoosterMultipliers(retention).activeIds.length > 0) && (() => {
+                      const dMults = getCombinedDailyBoosterMultipliers(retention);
+                      const hyperMult = activeMatchBoostersRef.current.length > 0 ? estimateBoosterWinPayout(activeMatchBoostersRef.current).totalMultiplier : 1;
+                      const totalCoinM = Number((hyperMult * dMults.coinMultiplier).toFixed(2));
+                      return (
+                        <>
+                          <span className="text-slate-600">·</span>
+                          <span className="text-fuchsia-300 font-black tabular-nums">
+                            {totalCoinM > 1 ? `${totalCoinM}X COINS` : `${dMults.xpMultiplier}X XP`} BOOST
+                          </span>
+                        </>
+                      );
+                    })()}
                   </span>
                 )}
                 {matchType === 'quick' && (
@@ -36237,6 +36631,7 @@ export default function App() {
             usedCoinFever={postMatchResult.usedCoinFever}
             boosterPayout={postMatchResult.boosterPayout}
             earnedBooster={postMatchResult.earnedBooster}
+            dailyBoosterBonus={postMatchResult.dailyBoosterBonus}
             onOpenBoosterShop={() => {
               setShowPostMatch(false);
               setScreen('home');
@@ -36291,20 +36686,40 @@ export default function App() {
         }}
       />
 
-      {/* Daily Missions, Login Streak & Career Titles Hub */}
+      {/* Daily Missions, Daily Boosters, Login Streak & Career Titles Hub */}
       <DailyRewardsHubModal
         isOpen={showRewardsHub}
         initialTab={rewardsHubTab}
         retention={retention}
+        coins={profile.coins}
         winStreak={profile.winStreak}
         rightDeadZonePx={rightDeadZonePx}
         onClose={() => setShowRewardsHub(false)}
         onClaimDailyLogin={handleClaimDailyLogin}
         onClaimQuest={handleClaimQuest}
         onClaimAchievement={handleClaimAchievement}
+        onClaimFreeDailyBooster={handleClaimFreeDailyBooster}
+        onActivateDailyBooster={handleActivateDailyBooster}
         onEquipTitle={handleEquipTitle}
         onToggleMasteryAura={handleToggleMasteryAura}
         onOpenWheel={() => setShowSupplyWheel(true)}
+      />
+
+      {/* Notifications & Daily Alerts Modal */}
+      <NotificationsModal
+        isOpen={showNotificationsModal}
+        state={notificationState}
+        hasOsPermission={hasOsNotificationPerm}
+        isAndroidApp={isAndroidAppEnv}
+        rightDeadZonePx={rightDeadZonePx}
+        onClose={() => setShowNotificationsModal(false)}
+        onToggleEnabled={handleToggleNotificationsEnabled}
+        onToggleDailyReminder={handleToggleDailyReminder}
+        onRequestPermission={() => void handleRequestNotificationPermission()}
+        onSendTestNotification={handleSendTestNotification}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+        onClearAll={handleClearNotifications}
+        onActionClick={handleNotificationAction}
       />
 
       {/* Supply Spin Wheel Modal */}

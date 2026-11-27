@@ -24,11 +24,17 @@ import {
   ACHIEVEMENTS,
   AchievementDefinition,
   COMBAT_TITLES,
+  DAILY_BOOSTER_CATALOG,
   DAILY_LOGIN_REWARDS,
+  DailyBoosterDefinition,
+  DailyBoosterId,
   DailyLoginDayReward,
   DailyQuest,
   RetentionState,
+  canActivateDailyBoosterToday,
   canClaimDailyLogin,
+  canClaimFreeDailyBooster,
+  getCombinedDailyBoosterMultipliers,
   getEquippedTitle,
   getFighterMasteryProgress,
   getLocalDateKey,
@@ -38,14 +44,17 @@ import { PLAYABLE_CHARACTERS, CharacterId } from '../game/characters';
 
 interface DailyRewardsHubModalProps {
   isOpen: boolean;
-  initialTab?: 'missions' | 'career' | 'achievements';
+  initialTab?: 'missions' | 'boosters' | 'career' | 'achievements';
   retention: RetentionState;
+  coins?: number;
   winStreak: number;
   rightDeadZonePx?: number;
   onClose: () => void;
   onClaimDailyLogin: () => DailyLoginDayReward | null;
   onClaimQuest: (questId: string) => DailyQuest | null;
   onClaimAchievement?: (achievementId: string) => AchievementDefinition | null;
+  onClaimFreeDailyBooster?: () => DailyBoosterDefinition | null;
+  onActivateDailyBooster?: (id: DailyBoosterId) => { success: boolean; booster: DailyBoosterDefinition | null; cost: number };
   onEquipTitle: (titleId: string) => void;
   onToggleMasteryAura?: () => void;
   onOpenWheel?: () => void;
@@ -55,17 +64,20 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
   isOpen,
   initialTab = 'missions',
   retention,
+  coins = 0,
   winStreak,
   rightDeadZonePx = 0,
   onClose,
   onClaimDailyLogin,
   onClaimQuest,
   onClaimAchievement,
+  onClaimFreeDailyBooster,
+  onActivateDailyBooster,
   onEquipTitle,
   onToggleMasteryAura,
   onOpenWheel,
 }) => {
-  const [tab, setTab] = useState<'missions' | 'career' | 'achievements'>(initialTab);
+  const [tab, setTab] = useState<'missions' | 'boosters' | 'career' | 'achievements'>(initialTab);
   const [claimBanner, setClaimBanner] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -76,6 +88,8 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
   }, [isOpen, initialTab]);
 
   const dateKey = getLocalDateKey();
+  const canClaimFreeBooster = canClaimFreeDailyBooster(retention, dateKey);
+  const dailyMults = getCombinedDailyBoosterMultipliers(retention);
   const canClaimLogin = canClaimDailyLogin(retention, dateKey);
   const nextLoginDay = getNextLoginDayIndex(retention);
   const tomorrowDay = (nextLoginDay % 7) + 1;
@@ -136,6 +150,8 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
                 <div className="w-10 h-10 arcade-chamfer-sm bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-slate-950 shrink-0 shadow-lg shadow-amber-500/20">
                   {tab === 'missions' ? (
                     <Target className="w-5 h-5" />
+                  ) : tab === 'boosters' ? (
+                    <Zap className="w-5 h-5" />
                   ) : tab === 'achievements' ? (
                     <Award className="w-5 h-5" />
                   ) : (
@@ -149,6 +165,8 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
                   >
                     {tab === 'missions'
                       ? 'DAILY MISSIONS & LOGIN STREAK'
+                      : tab === 'boosters'
+                      ? 'DAILY BOOSTERS (1.5X COINS & XP)'
                       : tab === 'achievements'
                       ? 'MILESTONE TROPHIES & BOUNTIES'
                       : 'COMBAT CAREER & FIGHTER MASTERY'}
@@ -186,6 +204,24 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
               >
                 <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>Missions</span>
+              </button>
+              <button
+                type="button"
+                data-testid="tab-daily-boosters"
+                onClick={() => setTab('boosters')}
+                className={`px-3 sm:px-4 py-2 arcade-chamfer-sm font-display font-black text-xs sm:text-sm uppercase tracking-wider border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  tab === 'boosters'
+                    ? 'bg-fuchsia-400 text-slate-950 border-fuchsia-300'
+                    : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>Daily Boosters</span>
+                {canClaimFreeBooster && (
+                  <span className="px-1 py-0.5 bg-amber-300 text-slate-950 font-num font-black text-[9px] leading-none">
+                    FREE
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -247,7 +283,128 @@ export const DailyRewardsHubModal: React.FC<DailyRewardsHubModalProps> = ({
               )}
             </AnimatePresence>
 
-            {tab === 'missions' ? (
+            {tab === 'boosters' ? (
+              <div className="space-y-3">
+                <div className="p-3 arcade-chamfer-sm bg-gradient-to-r from-amber-950/60 via-fuchsia-950/40 to-slate-900 border border-amber-400/50 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-num font-black uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>ACTIVE DAILY MULTIPLIERS (STACKS WITH HYPER BOOSTERS)</span>
+                    </div>
+                    <div className="text-xs font-num font-bold text-slate-200 mt-1 flex flex-wrap gap-2">
+                      <span className="text-yellow-300">COINS: {dailyMults.coinMultiplier}X</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-sky-300">RANK XP: {dailyMults.xpMultiplier}X</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-emerald-300">CRATE: {dailyMults.crateMultiplier}X</span>
+                    </div>
+                  </div>
+                  <div className="text-right font-num text-[10px] text-slate-400">
+                    WALLET: <strong className="text-yellow-300">{coins.toLocaleString()} C</strong>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {DAILY_BOOSTER_CATALOG.map((b) => {
+                    const matchesLeft = retention.dailyBoosterMatchesLeft?.[b.id] ?? 0;
+                    const canActivate = canActivateDailyBoosterToday(retention, b.id, dateKey);
+                    const isFree = b.unlockCostCoins === 0;
+                    const canAfford = coins >= b.unlockCostCoins;
+
+                    return (
+                      <div
+                        key={b.id}
+                        data-testid={`daily-booster-card-${b.id}`}
+                        className={`p-3.5 arcade-chamfer-sm border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          matchesLeft > 0
+                            ? 'bg-[#12192e]'
+                            : 'bg-[#070a12] border-slate-800'
+                        }`}
+                        style={
+                          matchesLeft > 0
+                            ? { borderColor: b.color, boxShadow: `0 6px 20px -10px ${b.color}99` }
+                            : undefined
+                        }
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className="px-2 py-0.5 text-[9px] font-num font-black uppercase border"
+                              style={{
+                                color: b.color,
+                                borderColor: `${b.color}66`,
+                                backgroundColor: `${b.color}18`,
+                              }}
+                            >
+                              {b.badge}
+                            </span>
+                            <h3 className="font-display font-black italic text-base sm:text-lg uppercase text-white leading-none">
+                              {b.name}
+                            </h3>
+                            {matchesLeft > 0 && (
+                              <span className="px-2 py-0.5 bg-emerald-400 text-slate-950 font-num font-black text-[10px] uppercase">
+                                ACTIVE · {matchesLeft} MATCH{matchesLeft > 1 ? 'ES' : ''} LEFT
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] font-body text-slate-300 mt-1 leading-snug">
+                            {b.description}
+                          </p>
+                        </div>
+
+                        <div className="shrink-0">
+                          {isFree ? (
+                            canActivate ? (
+                              <button
+                                type="button"
+                                data-testid="btn-claim-free-daily-booster"
+                                onClick={() => {
+                                  const res = onClaimFreeDailyBooster?.();
+                                  if (res) {
+                                    setClaimBanner(`ACTIVATED ${res.name} FOR ${res.matchesGranted} RANKED MATCHES!`);
+                                  }
+                                }}
+                                className="px-4 py-2 arcade-skew-cta bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-500 text-slate-950 font-display font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                              >
+                                <span>CLAIM FREE ({b.matchesGranted} MATCHES)</span>
+                              </button>
+                            ) : (
+                              <span className="px-3 py-1.5 arcade-chamfer-sm bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-num text-[11px] font-bold inline-flex items-center gap-1">
+                                <Check className="w-3.5 h-3.5" /> CLAIMED TODAY
+                              </span>
+                            )
+                          ) : canActivate ? (
+                            <button
+                              type="button"
+                              data-testid={`btn-activate-daily-${b.id}`}
+                              onClick={() => {
+                                const res = onActivateDailyBooster?.(b.id);
+                                if (res?.success && res.booster) {
+                                  setClaimBanner(`ACTIVATED ${res.booster.name} FOR ${res.booster.matchesGranted} MATCHES!`);
+                                } else if (res && !res.success) {
+                                  setClaimBanner(`NEED ${res.cost.toLocaleString()} COINS TO ACTIVATE ${b.name}!`);
+                                }
+                              }}
+                              className={`px-3.5 py-2 arcade-skew-cta font-display font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${
+                                canAfford
+                                  ? 'bg-gradient-to-r from-fuchsia-400 to-amber-300 text-slate-950 hover:brightness-110 active:scale-95'
+                                  : 'bg-slate-900 border border-slate-700 text-slate-400'
+                              }`}
+                            >
+                              <span>ACTIVATE · {b.unlockCostCoins.toLocaleString()} C</span>
+                            </button>
+                          ) : (
+                            <span className="px-3 py-1.5 arcade-chamfer-sm bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-num text-[11px] font-bold inline-flex items-center gap-1">
+                              <Check className="w-3.5 h-3.5" /> TODAY ACTIVATED
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : tab === 'missions' ? (
               <div className="space-y-4">
                 {/* 7-Day Daily Supply Streak */}
                 <section className="bg-[#070a12] border border-slate-800 arcade-chamfer-sm p-3.5">

@@ -48,6 +48,13 @@ interface PostMatchModalProps {
   usedCoinFever?: boolean;
   boosterPayout?: BoosterMatchPayout | null;
   earnedBooster?: { id: BoosterId; count: number } | null;
+  dailyBoosterBonus?: {
+    coinMultiplier: number;
+    xpMultiplier: number;
+    crateMultiplier: number;
+    bonusCoins: number;
+    bonusXp: number;
+  } | null;
   onOpenBoosterShop?: () => void;
   nearMissHooks?: NearMissHook[];
   nextFighterGoal?: NextFighterGoal | null;
@@ -114,6 +121,7 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
   usedCoinFever = false,
   boosterPayout = null,
   earnedBooster = null,
+  dailyBoosterBonus = null,
   onOpenBoosterShop,
   nearMissHooks = [],
   nextFighterGoal = null,
@@ -142,7 +150,9 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
   }, [isOpen, boosterExtraCoins]);
 
   const microBonusCoinsTotal = microBonuses.reduce((sum, b) => sum + b.coins, 0);
-  const baseCoinsAwarded = (rewards?.coinsEarned ?? 0) + styleBonusCoins + microBonusCoinsTotal + boosterExtraCoins;
+  const dailyExtraCoins = dailyBoosterBonus?.bonusCoins ?? 0;
+  const baseCoinsAwarded =
+    (rewards?.coinsEarned ?? 0) + styleBonusCoins + microBonusCoinsTotal + boosterExtraCoins + dailyExtraCoins;
   const totalCoinsAwarded = Math.max(0, baseCoinsAwarded + (gambleOutcome?.deltaCoins ?? 0));
   const animatedXp = useCountUp(rewards?.xpEarned ?? 0, isOpen, false);
   const animatedCoins = useCountUp(totalCoinsAwarded, isOpen, true);
@@ -351,9 +361,27 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
               </p>
             </div>
 
-            {/* Streak Shield Saved / Earned / 2x Fever Status */}
-            {(streakSavedByShield || earnedStreakShield || usedCoinFever) && (
+            {/* Streak Shield Saved / Earned / 2x Fever / Daily Booster Status */}
+            {(streakSavedByShield || earnedStreakShield || usedCoinFever || dailyBoosterBonus) && (
               <div className="my-2 space-y-1.5">
+                {dailyBoosterBonus && (dailyBoosterBonus.bonusCoins > 0 || dailyBoosterBonus.bonusXp > 0 || dailyBoosterBonus.crateMultiplier > 1) && (
+                  <div
+                    data-testid="postmatch-daily-booster"
+                    className="px-3 py-1.5 arcade-chamfer-sm bg-amber-500/20 border border-amber-400 text-amber-200 text-[11px] font-num font-bold flex items-center justify-between gap-2 flex-wrap"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-amber-300" />
+                      <span>
+                        DAILY BOOSTER ({dailyBoosterBonus.coinMultiplier > 1 ? `${dailyBoosterBonus.coinMultiplier}X COINS` : `${dailyBoosterBonus.xpMultiplier}X XP`})
+                      </span>
+                    </span>
+                    <span className="text-yellow-300 font-black tabular-nums">
+                      {dailyBoosterBonus.bonusCoins > 0 ? `+${dailyBoosterBonus.bonusCoins.toLocaleString()} C` : ''}
+                      {dailyBoosterBonus.bonusCoins > 0 && dailyBoosterBonus.bonusXp > 0 ? ' · ' : ''}
+                      {dailyBoosterBonus.bonusXp > 0 ? `+${dailyBoosterBonus.bonusXp} XP` : ''}
+                    </span>
+                  </div>
+                )}
                 {streakSavedByShield && (
                   <div className="px-3 py-1.5 arcade-chamfer-sm bg-emerald-500/20 border border-emerald-400 text-emerald-200 text-[11px] font-num font-bold flex items-center justify-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-emerald-300" />

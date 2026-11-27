@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertTriangle,
+  Bell,
   Box,
   ChevronRight,
   Coins,
@@ -43,7 +44,10 @@ import {
 import {
   RetentionState,
   SPIN_FEVER_MAX,
+  canClaimFreeDailyBooster,
   computeNearMissHooks,
+  getActiveDailyBoosters,
+  getCombinedDailyBoosterMultipliers,
   getEquippedTitle,
   getFighterMasteryProgress,
   getNextFighterGoal,
@@ -77,9 +81,13 @@ interface HomepageProps {
   graphicsQuality?: GraphicsQuality;
   retention?: RetentionState;
   unclaimedRetentionCount?: number;
+  unreadNotificationsCount?: number;
   sfxMuted?: boolean;
   onToggleSfx?: () => void;
   onOpenMissions?: () => void;
+  onOpenDailyBoosters?: () => void;
+  onQuickClaimDailyBooster?: () => void;
+  onOpenNotifications?: () => void;
   onOpenCareer?: () => void;
   onOpenWheel?: () => void;
   onOpenCrates?: () => void;
@@ -105,9 +113,13 @@ export const Homepage: React.FC<HomepageProps> = ({
   graphicsQuality = 'max',
   retention,
   unclaimedRetentionCount = 0,
+  unreadNotificationsCount = 0,
   sfxMuted = false,
   onToggleSfx,
   onOpenMissions,
+  onOpenDailyBoosters,
+  onQuickClaimDailyBooster,
+  onOpenNotifications,
   onOpenCareer,
   onOpenWheel,
   onOpenCrates,
@@ -142,6 +154,9 @@ export const Homepage: React.FC<HomepageProps> = ({
   const streakShields = retention?.streakShields ?? 0;
   const coinFeverMatches = retention?.coinFeverMatches ?? 0;
   const spinFever = retention?.spinFever ?? 0;
+  const activeDailyBoosters = retention ? getActiveDailyBoosters(retention) : [];
+  const dailyMults = retention ? getCombinedDailyBoosterMultipliers(retention) : null;
+  const canClaimFreeDaily = retention ? canClaimFreeDailyBooster(retention) : false;
   const unlockedIds = getUnlockedCharacters();
   const nextFighterGoal = getNextFighterGoal(profile.coins, unlockedIds, CHARACTER_LIST);
   const nearMissHooks = retention
@@ -355,6 +370,30 @@ export const Homepage: React.FC<HomepageProps> = ({
                 <span className="hidden sm:inline">CAREER</span>
               </button>
             )}
+            {onOpenNotifications && (
+              <button
+                type="button"
+                data-testid="btn-open-notifications"
+                onClick={() => {
+                  soundFx.playUiClick();
+                  onOpenNotifications();
+                }}
+                className={`px-2.5 h-9 arcade-chamfer-sm border flex items-center justify-center gap-1.5 font-num font-bold text-[11px] transition-colors cursor-pointer ${
+                  unreadNotificationsCount > 0
+                    ? 'bg-sky-500/20 border-sky-400 text-sky-200 hover:bg-sky-500/30'
+                    : 'bg-slate-900/90 border-slate-700/80 text-slate-200 hover:text-sky-300 hover:border-sky-400/50'
+                }`}
+                title="Open Notifications & Daily Booster Alerts"
+              >
+                <Bell className={`w-3.5 h-3.5 ${unreadNotificationsCount > 0 ? 'text-amber-300' : 'text-sky-400'}`} />
+                <span className="hidden sm:inline">ALERTS</span>
+                {unreadNotificationsCount > 0 && (
+                  <span className="px-1 py-0.5 bg-amber-400 text-slate-950 font-black text-[9px] leading-none tabular-nums">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+            )}
             {onToggleSfx && (
               <button
                 type="button"
@@ -414,6 +453,29 @@ export const Homepage: React.FC<HomepageProps> = ({
 
         {/* Profile Telemetry & Rank Ladder Trigger */}
         <div className="flex items-center gap-2 flex-wrap">
+          {activeDailyBoosters.length > 0 && onOpenDailyBoosters && (
+            <button
+              type="button"
+              data-testid="badge-daily-booster-active"
+              onClick={() => {
+                soundFx.playUiClick();
+                onOpenDailyBoosters();
+              }}
+              className="flex items-center gap-1.5 bg-amber-950/75 hover:bg-amber-900/80 border border-amber-400/70 arcade-chamfer-sm px-2.5 py-1.5 cursor-pointer transition-colors"
+              title="View Active Daily Boosters"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <div className="font-num leading-none text-left">
+                <div className="text-[8px] text-amber-300 uppercase font-bold">
+                  {activeDailyBoosters[0].def.shortLabel}
+                </div>
+                <div className="text-xs font-black text-white tabular-nums">
+                  {activeDailyBoosters[0].matchesLeft} LEFT
+                </div>
+              </div>
+            </button>
+          )}
+
           {coinFeverMatches > 0 && (
             <div
               data-testid="badge-coin-fever"
@@ -784,13 +846,18 @@ export const Homepage: React.FC<HomepageProps> = ({
             </div>
           )}
 
-          {/* Stackable Match Boosters Loadout */}
+          {/* Stackable Match Boosters Loadout + Daily Boosters */}
           {retention && onToggleBooster && onOpenBoosterShop && (
             <BoosterLoadoutBar
               inventory={retention.boosterInventory}
               equippedIds={retention.equippedBoosterIds}
               onToggleBooster={onToggleBooster}
               onOpenShop={onOpenBoosterShop}
+              dailyCoinMultiplier={dailyMults?.coinMultiplier ?? 1}
+              dailyXpMultiplier={dailyMults?.xpMultiplier ?? 1}
+              canClaimFreeDailyCoins={canClaimFreeDaily}
+              onQuickClaimDailyBooster={onQuickClaimDailyBooster}
+              onOpenDailyBoosters={onOpenDailyBoosters}
             />
           )}
 
