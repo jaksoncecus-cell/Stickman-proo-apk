@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "UserProfile": {
+      "properties": {
+        "userId": { "type": "string" },
+        "xp": { "type": "number" },
+        "coins": { "type": "number" },
+        "rankId": { "type": "number" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "winStreak": { "type": "number" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "access": "owner"
+    },
+    "RetentionData": {
+      "properties": {
+        "userId": { "type": "string" },
+        "dataJson": { "type": "string" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "access": "owner"
+    }
+  }
+}

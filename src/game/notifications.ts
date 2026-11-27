@@ -247,9 +247,9 @@ export function syncDailyNotifications(
     const res = pushNotification(
       working,
       {
-        title: '1.5X COINS DAILY BOOSTER READY!',
-        body: 'Activate today’s FREE 1.5X Coins Booster for your next 5 Ranked matches.',
-        category: 'booster',
+        title: 'PROTECT YOUR RANKING! XP WAITING',
+        body: 'Come play! Your XP is waiting and rivals are closing in. Claim your 1.5X Booster and defend your tier.',
+        category: 'reminder',
         actionTarget: 'boosters',
       },
       { sendOsPush: false, nowMs }

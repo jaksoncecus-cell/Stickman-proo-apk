@@ -107,8 +107,8 @@ object NotificationHelper {
     fun scheduleDailyReminder(
         context: Context,
         enabled: Boolean,
-        title: String = "1.5X Daily Coins & Rewards Ready!",
-        body: String = "Jump into Stickman Pro Combat to claim your free 1.5X Daily Booster and Login Streak."
+        title: String = "PROTECT YOUR RANKING!",
+        body: String = "Come play! Your XP is waiting, don't let rivals overtake your ranking tier. Claim your 1.5X Daily Boosters!"
     ) {
         ensureChannels(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
