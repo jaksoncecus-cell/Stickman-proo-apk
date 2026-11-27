@@ -6,6 +6,7 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { computeJoystickState, JoystickState } from '../game/combatRules';
+import { isSummerWindActive } from '../game/summerWindEvent';
 
 interface JoystickProps {
   onMove: (state: JoystickState) => void;
@@ -153,9 +154,10 @@ export const Joystick: React.FC<JoystickProps> = ({
   const isRightActive = knobPos.x > maxRadius * deadzone;
   const activeDirection = isDownActive ? 'down' : isLeftActive ? 'left' : isRightActive ? 'right' : 'center';
 
-  return (
-    <div
-      ref={baseRef}
+  if (!isSummerWindActive()) {
+    return (
+      <div
+        ref={baseRef}
       role="slider"
       aria-label="Movement Joystick"
       aria-valuetext={activeDirection}
@@ -240,6 +242,101 @@ export const Joystick: React.FC<JoystickProps> = ({
         <div
           className={`rounded-full border transition-colors pointer-events-none ${
             isDragging ? 'border-white/70 bg-white/25' : 'border-slate-500/45 bg-slate-600/20'
+          }`}
+          style={{ width: 20 * scale, height: 20 * scale }}
+        />
+      </div>
+    </div>
+    );
+  }
+
+  return (
+    <div
+      ref={baseRef}
+      role="slider"
+      aria-label="Movement Joystick"
+      aria-valuetext={activeDirection}
+      tabIndex={0}
+      onPointerDown={handlePointerDown}
+      onMouseDown={handleMouseDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onDragStart={(e) => e.preventDefault()}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`relative rounded-full border-2 ${
+        disableBlur ? 'bg-[#042338]/88' : 'bg-[#042338]/72 backdrop-blur-md'
+      } flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none shadow-2xl transition-colors duration-150 ${
+        isDownActive
+          ? 'border-amber-300/95 shadow-amber-400/35'
+          : isDragging
+          ? 'border-cyan-300/90 shadow-cyan-400/35'
+          : 'border-cyan-300/35 hover:border-cyan-200/65'
+      }`}
+      style={{
+        width: 112 * scale,
+        height: 112 * scale,
+        touchAction: 'none',
+      }}
+    >
+      {/* Coastal Wave Reticle Ring */}
+      <div className="absolute inset-1.5 rounded-full border border-cyan-200/15 pointer-events-none" />
+
+      {/* Axis crosshairs */}
+      <div className="absolute w-[82%] h-[1px] bg-cyan-200/15 pointer-events-none" />
+      <div className="absolute h-[82%] w-[1px] bg-cyan-200/15 pointer-events-none" />
+
+      {/* Direction chevrons */}
+      <div
+        className={`absolute transition-transform pointer-events-none ${
+          isLeftActive ? 'text-cyan-200 opacity-100 scale-125' : 'text-cyan-200/45 opacity-75'
+        }`}
+        style={{ left: 8 * scale }}
+      >
+        <ChevronLeft style={{ width: 14 * scale, height: 14 * scale }} />
+      </div>
+      <div
+        className={`absolute transition-transform pointer-events-none ${
+          isRightActive ? 'text-cyan-200 opacity-100 scale-125' : 'text-cyan-200/45 opacity-75'
+        }`}
+        style={{ right: 8 * scale }}
+      >
+        <ChevronRight style={{ width: 14 * scale, height: 14 * scale }} />
+      </div>
+      <div
+        className={`absolute left-1/2 -translate-x-1/2 transition-transform pointer-events-none ${
+          isDownActive ? 'text-amber-300 opacity-100 scale-125' : 'text-cyan-200/45 opacity-75'
+        }`}
+        style={{ bottom: 7 * scale }}
+      >
+        <ChevronDown style={{ width: 14 * scale, height: 14 * scale }} />
+      </div>
+
+      {/* Inner boundary indicator */}
+      <div
+        className="absolute rounded-full border border-dashed border-cyan-200/20 pointer-events-none"
+        style={{ width: 58 * scale, height: 58 * scale }}
+      />
+
+      {/* Draggable Knob */}
+      <div
+        className={`rounded-full shadow-xl border flex items-center justify-center pointer-events-none ${
+          isDragging
+            ? isDownActive
+              ? 'bg-gradient-to-br from-amber-300 to-orange-400 border-white shadow-amber-400/50 scale-105'
+              : 'bg-gradient-to-br from-cyan-300 to-teal-500 border-cyan-50 shadow-cyan-400/50 scale-105'
+            : 'bg-gradient-to-br from-cyan-100 to-cyan-300 border-white/80'
+        }`}
+        style={{
+          width: 48 * scale,
+          height: 48 * scale,
+          transform: `translate(${knobPos.x}px, ${knobPos.y}px)`,
+          transition: isDragging ? 'none' : 'transform 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+        }}
+      >
+        <div
+          className={`rounded-full border transition-colors pointer-events-none ${
+            isDragging ? 'border-white/80 bg-white/30' : 'border-cyan-700/45 bg-cyan-500/25'
           }`}
           style={{ width: 20 * scale, height: 20 * scale }}
         />

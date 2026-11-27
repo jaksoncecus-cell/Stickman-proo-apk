@@ -664,6 +664,26 @@ import {
   drawWaterBoyWorldVfx,
 } from './game/waterBoyGraphics';
 import {
+  BEACHDUDE_SCALE,
+  BEACHDUDE_COMBO_MAX_HITS,
+  BEACHDUDE_COMBO_WINDOW_FRAMES,
+  BEACHDUDE_FAR_M1_COOLDOWN_FRAMES,
+  BeachDudeWaveShot,
+  BeachDudeSplashBurst,
+  BeachDudeReefGeyser,
+  BeachDudeBarrelWave,
+  BeachDudeCycloneVortex,
+  BeachDudeSolarBoardMeteor,
+  stepBeachDudeWaveShots,
+  stepBeachDudeSplashBursts,
+  stepBeachDudeReefGeysers,
+  stepBeachDudeBarrelWave,
+  stepBeachDudeCycloneVortex,
+  stepBeachDudeSolarMeteor,
+  drawFullBeachDudeCanvas,
+  drawBeachDudeWorldVfx,
+} from './game/beachDudeGraphics';
+import {
   NARUTO_SCALE,
   NARUTO_COMBO_MAX_HITS,
   NARUTO_COMBO_WINDOW_FRAMES,
@@ -800,6 +820,11 @@ import { BoosterShopModal } from './components/BoosterShopModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { stepHudGhostHp } from './game/uiPresentation';
 import { soundFx } from './game/soundEffects';
+import {
+  SUMMER_WIND_EVENT_ACTIVE,
+  SUMMER_WIND_EVENT,
+  computeWaveOffset,
+} from './game/summerWindEvent';
 import {
   BOOSTER_MAP,
   BoosterId,
@@ -1141,6 +1166,13 @@ export default function App() {
   const waterBoyGeyserIdRef = useRef<number>(1);
   const waterBoyWaveRef = useRef<WaterBoyWave | null>(null);
   const waterBoyWhirlpoolRef = useRef<WaterBoyWhirlpool | null>(null);
+  const beachDudeWaveShotsRef = useRef<BeachDudeWaveShot[]>([]);
+  const beachDudeSplashBurstsRef = useRef<BeachDudeSplashBurst[]>([]);
+  const beachDudeGeysersRef = useRef<BeachDudeReefGeyser[]>([]);
+  const beachDudeBarrelWaveRef = useRef<BeachDudeBarrelWave | null>(null);
+  const beachDudeCycloneRef = useRef<BeachDudeCycloneVortex | null>(null);
+  const beachDudeSolarMeteorRef = useRef<BeachDudeSolarBoardMeteor | null>(null);
+  const beachDudeVfxIdRef = useRef<number>(1);
   const narutoKunaiRef = useRef<NarutoKunaiProjectile[]>([]);
   const narutoClonesRef = useRef<NarutoShadowClone[]>([]);
   const narutoSmokeRef = useRef<NarutoSmokePuff[]>([]);
@@ -2170,6 +2202,34 @@ export default function App() {
           life: 0.7,
           color: i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? '#cffafe' : i % 4 === 2 ? '#38bdf8' : '#0ea5e9',
           size: Math.random() * 4.2 + 2,
+        });
+      }
+      return;
+    }
+
+    if (fighter.characterId === 'beachdude') {
+      beachDudeSplashBurstsRef.current.push({
+        id: beachDudeVfxIdRef.current++,
+        x: fighter.pos.x,
+        y: fighter.pos.y - 52,
+        radius: 14,
+        maxRadius: 72,
+        life: 0.72,
+        maxLife: 0.72,
+        primaryColor: '#06b6d4',
+        secondaryColor: '#fde047',
+        droplets: 10,
+        rotation: 0.2,
+      });
+      for (let i = 0; i < 18; i++) {
+        particlesRef.current.push({
+          x: fighter.pos.x + (Math.random() * 44 - 22),
+          y: fighter.pos.y - 14 - Math.random() * 88,
+          vx: -fighter.dir * (Math.random() * 18 + 5),
+          vy: (Math.random() - 0.5) * 8 - 1.5,
+          life: 0.7,
+          color: i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? '#22d3ee' : i % 4 === 2 ? '#fde047' : '#ff5e5b',
+          size: Math.random() * 4.4 + 2,
         });
       }
       return;
@@ -3491,6 +3551,11 @@ export default function App() {
           'waterboy_ult2_vortex',
           'waterboy_ult3_rain',
           'waterboy_ult3_crash',
+          'far_m1_beachdude',
+          'beachdude_ult1_surf',
+          'beachdude_ult2_vortex',
+          'beachdude_ult3_tsunami',
+          'beachdude_ult4_meteor',
           'far_m1_naruto',
           'naruto_clone_trap',
           'naruto_ult1_rasengan',
@@ -3589,6 +3654,8 @@ export default function App() {
         this.state === 'far_m1_nova' ||
         this.state.startsWith('waterboy_') ||
         this.state === 'far_m1_waterboy' ||
+        this.state.startsWith('beachdude_') ||
+        this.state === 'far_m1_beachdude' ||
         this.state.startsWith('naruto_') ||
         this.state === 'far_m1_naruto' ||
         this.state.startsWith('narutorage1_') ||
@@ -3648,7 +3715,7 @@ export default function App() {
             this.state = 'dash';
             this.animFrame = 0;
             this.invulnerableTimer = 28;
-            const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'legoman3' ? 30 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
+            const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'beachdude' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'legoman3' ? 30 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
             this.vel.x = -this.dir * dSpeed;
             this.dashCooldown = 35;
             keys.dash = false;
@@ -3673,7 +3740,7 @@ export default function App() {
       }
 
       // Allow attack-canceling into Breakout Evade (or Stickman Pro V2's FREE Flow Phantom Step combo-extender!)
-      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_monkeyking2', 'monkeyking2_acro_dive', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
+      const isAttacking = ['punch_1', 'punch_2', 'punch_3', 'punch_4', 'punch_5', 'punch_6', 'kick_4', 'uppercut', 'slam_down', 'white2_ground_bounce', 'far_m1_warrior', 'warrior_ground_bounce', 'far_m1_warrior2', 'warrior2_ground_bounce', 'aimbot_ground_bounce', 'far_m1_gungirl', 'far_m1_monkeyking', 'monkeyking_fly_spin', 'far_m1_monkeyking2', 'monkeyking2_acro_dive', 'far_m1_legoman2', 'far_m1_legoman3', 'far_m1_gangster', 'far_m1_nova', 'far_m1_waterboy', 'far_m1_beachdude', 'far_m1_naruto', 'far_m1_narutorage1', 'far_m1_narutokurama'].includes(this.state);
       const flowOpp = p2Ref.current;
       const canWhite2FlowStep =
         this.characterId === 'white2' &&
@@ -3741,7 +3808,7 @@ export default function App() {
           this.state = 'dash';
           this.animFrame = 0;
           this.invulnerableTimer = 28;
-          const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'legoman3' ? 30 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
+          const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'beachdude' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'legoman3' ? 30 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
           this.vel.x = -this.dir * dSpeed;
           this.dashCooldown = 35;
           keys.dash = false;
@@ -3938,6 +4005,11 @@ export default function App() {
         'waterboy_ult2_vortex',
         'waterboy_ult3_rain',
         'waterboy_ult3_crash',
+        'far_m1_beachdude',
+        'beachdude_ult1_surf',
+        'beachdude_ult2_vortex',
+        'beachdude_ult3_tsunami',
+        'beachdude_ult4_meteor',
         'far_m1_naruto',
         'naruto_clone_trap',
         'naruto_ult1_rasengan',
@@ -4165,12 +4237,12 @@ export default function App() {
         this.state = 'idle';
         this.vel.x = 0;
       } else if (keys.left) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
         this.vel.x = -runSpeed;
         this.dir = -1;
         this.state = 'run';
       } else if (keys.right) {
-        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
+        const runSpeed = this.gumSwordActive ? 5.5 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 12.6 : 10.6) : this.characterId === 'crag' ? 6.0 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 6.4 : this.characterId === 'elemental' ? 7.4 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 10.6 : 8.2) : this.characterId === 'lightning' ? 11 : this.characterId === 'narutokurama' ? 10.8 : this.characterId === 'lightning2' ? 10.6 : this.characterId === 'spiderman' ? 10.4 : this.characterId === 'narutorage1' ? 10.3 : this.characterId === 'white2' ? (this.kineticDomainTimer > 0 ? 11.4 : 9.8) : this.characterId === 'superman' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'beachdude' ? 9.8 : this.characterId === 'qattara' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'aimbot' ? 9.6 : this.characterId === 'dragon2' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' ? 9.4 : this.characterId === 'tentacle2' || this.characterId === 'gangster' ? 9.2 : this.characterId === 'mecca' ? 9.0 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 8.8 : this.characterId === 'bubblegum2' ? 8.8 : this.characterId === 'tentacle' ? 8.4 : this.characterId === 'master' ? 8.2 : this.characterId === 'titan' ? 8.6 : 8);
         this.vel.x = runSpeed;
         this.dir = 1;
         this.state = 'run';
@@ -4262,7 +4334,7 @@ export default function App() {
           this.aiHitsTakenInCombo = 0;
           this.aiHitstunFrames = 0;
           this.aiBreakoutLockout = isTrueGod ? 70 : isAbsolute ? 95 : isKratos ? 115 : 150;
-          const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
+          const dSpeed = this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'beachdude' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : (this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'elemental' ? 27 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'crag' ? 24 : 28);
           this.vel.x = escapeDir * dSpeed;
           this.dashCooldown = aiProf.dashCooldownAfterBreakout;
           this.aiDecisionTimer = Math.min(aiProf.decisionDelayAfterBreakout, 6);
@@ -4448,6 +4520,11 @@ export default function App() {
         'waterboy_ult2_vortex',
         'waterboy_ult3_rain',
         'waterboy_ult3_crash',
+        'far_m1_beachdude',
+        'beachdude_ult1_surf',
+        'beachdude_ult2_vortex',
+        'beachdude_ult3_tsunami',
+        'beachdude_ult4_meteor',
         'far_m1_tentacle2',
         'tentacle2_trap_drop',
         'tentacle2_ult1_billy_bounce',
@@ -4575,6 +4652,7 @@ export default function App() {
         gunGirlProjectilesRef.current.some(gp => gp.ownerIsPlayer && isProjectileThreateningAi(gp.x, gp.vx, this.pos.x, 230)) ||
         novaBoltsRef.current.some(nb => nb.ownerIsPlayer && isProjectileThreateningAi(nb.x, nb.vx, this.pos.x, 230)) ||
         waterBoyBoltsRef.current.some(wb => wb.ownerIsPlayer && isProjectileThreateningAi(wb.x, wb.vx, this.pos.x, 230)) ||
+        beachDudeWaveShotsRef.current.some(bw => bw.ownerIsPlayer && isProjectileThreateningAi(bw.x, bw.vx, this.pos.x, 235)) ||
         narutoKunaiRef.current.some(nk => nk.ownerIsPlayer && isProjectileThreateningAi(nk.x, nk.vx, this.pos.x, 230)) ||
         narutoRasenshurikensRef.current.some(rs => rs.ownerIsPlayer && isProjectileThreateningAi(rs.x, rs.vx, this.pos.x, 250)) ||
         narutoRage1ArmsRef.current.some(arm => arm.ownerIsPlayer && arm.phase === 'extend' && isProjectileThreateningAi(arm.x + arm.dir * arm.reach, arm.dir * arm.speed, this.pos.x, 210)) ||
@@ -4639,7 +4717,7 @@ export default function App() {
           (this.characterId === 'monkeyking2' && this.monkeyKing2AcroCooldown <= 0 && absDist < 320);
 
         const hasFarM1Kit = [
-          'waterboy', 'nova', 'naruto', 'narutorage1', 'narutokurama', 'elemental',
+          'waterboy', 'beachdude', 'nova', 'naruto', 'narutorage1', 'narutokurama', 'elemental',
           'galaxyman', 'cloner', 'qattara', 'dragon2', 'lightning2', 'spiderman',
           'legoman2', 'legoman3', 'gangster', 'bubblegum2', 'crag', 'boxer',
           'white2', 'mech', 'mecca', 'tentacle', 'tentacle2', 'warrior',
@@ -4748,7 +4826,7 @@ export default function App() {
                 : roll < 0.8
                 ? 'ultimate_4'
                 : 'ultimate_5';
-          } else if (this.characterId === 'spiderman' || this.characterId === 'crag' || this.characterId === 'mecca' || this.characterId === 'tentacle' || this.characterId === 'monkeyking' || this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'warrior' || this.characterId === 'aimbot' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'gangster') {
+          } else if (this.characterId === 'spiderman' || this.characterId === 'crag' || this.characterId === 'mecca' || this.characterId === 'tentacle' || this.characterId === 'monkeyking' || this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'warrior' || this.characterId === 'aimbot' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'gangster' || this.characterId === 'beachdude') {
             const roll = Math.random();
             ultType =
               roll < 0.25
@@ -4782,6 +4860,14 @@ export default function App() {
 
       // Water Boy Far M1 Hydro Pressure Bolt AI
       if (this.characterId === 'waterboy' && absDist > 130 && this.farM1Cooldown <= 0 && Math.random() < diff.attackAggression * 0.48) {
+        this.startAction('punch');
+        const [minDelay, maxDelay] = diff.aiReactionDelay;
+        this.aiDecisionTimer = minDelay + Math.random() * (maxDelay - minDelay);
+        return;
+      }
+
+      // Beach Dude Far M1 Barrel Wave Crescent AI
+      if (this.characterId === 'beachdude' && absDist > 130 && this.farM1Cooldown <= 0 && Math.random() < diff.attackAggression * 0.5) {
         this.startAction('punch');
         const [minDelay, maxDelay] = diff.aiReactionDelay;
         this.aiDecisionTimer = minDelay + Math.random() * (maxDelay - minDelay);
@@ -5593,6 +5679,16 @@ export default function App() {
             this.executeWaterBoyUlt2Whirlpool(opp);
           } else if (opp) {
             this.executeWaterBoyUlt1TidalWave(opp);
+          }
+        } else if (this.characterId === 'beachdude') {
+          if (isUlt4 && opp) {
+            this.executeBeachDudeUlt4SolarMeteor(opp);
+          } else if (isUlt3 && opp) {
+            this.executeBeachDudeUlt3Tsunami(opp);
+          } else if (isUlt2 && opp) {
+            this.executeBeachDudeUlt2Cyclone(opp);
+          } else if (opp) {
+            this.executeBeachDudeUlt1BarrelBlitz(opp);
           }
         } else if (this.characterId === 'naruto') {
           if (isUlt4 && opp) {
@@ -7064,6 +7160,57 @@ export default function App() {
           }
         }
 
+        // Beach Dude Far M1: Barrel Wave Crescent (> 130px, 1.13s CD)
+        if (this.characterId === 'beachdude') {
+          const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+          const dist = opp ? Math.abs(opp.pos.x - this.pos.x) : 0;
+          if (dist > 130) {
+            if (this.farM1Cooldown <= 0) {
+              if (opp && !opp.isKO) this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+              this.state = 'far_m1_beachdude';
+              this.animFrame = 0;
+              this.farM1Cooldown = BEACHDUDE_FAR_M1_COOLDOWN_FRAMES;
+              showFloatingText('BARREL WAVE CRESCENT!');
+              screenShakeRef.current = Math.max(screenShakeRef.current, 14);
+              beachDudeSplashBurstsRef.current.push({
+                id: beachDudeVfxIdRef.current++,
+                x: this.pos.x + this.dir * 42,
+                y: this.pos.y - 60,
+                radius: 12,
+                maxRadius: 58,
+                life: 0.7,
+                maxLife: 0.7,
+                primaryColor: '#06b6d4',
+                secondaryColor: '#fde047',
+                droplets: 9,
+                rotation: 0.2,
+              });
+              beachDudeWaveShotsRef.current.push({
+                id: beachDudeVfxIdRef.current++,
+                ownerIsPlayer: this.isPlayer,
+                x: this.pos.x + this.dir * 48,
+                y: this.pos.y - 60,
+                vx: this.dir * 24,
+                vy: 0,
+                dir: this.dir,
+                radius: 22,
+                life: 1.4,
+                maxLife: 1.4,
+                hit: false,
+                frame: 0,
+              });
+              setTimeout(() => {
+                if (this.state === 'far_m1_beachdude') this.state = 'idle';
+              }, 235);
+              return;
+            } else {
+              const secsRemaining = Math.max(1, Math.ceil(this.farM1Cooldown / 60));
+              showFloatingText(`BARREL WAVE IN ${secsRemaining}s`);
+              return;
+            }
+          }
+        }
+
         // Naruto Far M1 Check: (> 130px) Throw spinning Kunai & Demon Wind Shuriken (1.2s CD)
         if (this.characterId === 'naruto') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
@@ -7201,6 +7348,8 @@ export default function App() {
             ? NOVA_COMBO_MAX_HITS
             : (this.characterId === 'waterboy')
             ? WATERBOY_COMBO_MAX_HITS
+            : (this.characterId === 'beachdude')
+            ? BEACHDUDE_COMBO_MAX_HITS
             : (this.characterId === 'naruto')
             ? NARUTO_COMBO_MAX_HITS
             : (this.characterId === 'narutorage1')
@@ -7231,7 +7380,7 @@ export default function App() {
           this.aimbotSnapCooldown = Math.max(this.aimbotSnapCooldown, AIMBOT_SNAP_DASH_COOLDOWN_FRAMES);
         }
         this.comboIndex = (this.comboIndex + 1) % maxComboHits;
-        this.comboTimer = this.characterId === 'aimbot' ? AIMBOT_COMBO_WINDOW_FRAMES : this.characterId === 'white2' || this.characterId === 'legoman' ? LEGO_COMBO_WINDOW_FRAMES : this.characterId === 'legoman2' ? LEGO2_COMBO_WINDOW_FRAMES : this.characterId === 'legoman3' ? LEGO3_COMBO_WINDOW_FRAMES : this.characterId === 'gangster' ? GANGSTER_COMBO_WINDOW_FRAMES : this.characterId === 'warrior2' ? WARRIOR2_COMBO_WINDOW_FRAMES : this.characterId === 'galaxyman' ? GALAXY_COMBO_WINDOW_FRAMES : this.characterId === 'elemental' ? ELEMENTAL_COMBO_WINDOW_FRAMES : this.characterId === 'nova' ? NOVA_COMBO_WINDOW_FRAMES : this.characterId === 'waterboy' ? WATERBOY_COMBO_WINDOW_FRAMES : this.characterId === 'naruto' ? NARUTO_COMBO_WINDOW_FRAMES : this.characterId === 'narutorage1' ? NARUTO_RAGE1_COMBO_WINDOW_FRAMES : this.characterId === 'narutokurama' ? NARUTOKURAMA_COMBO_WINDOW_FRAMES : this.characterId === 'monkeyking2' ? 95 : this.characterId === 'spiderman' || this.characterId === 'boxer' || this.characterId === 'tentacle' || this.characterId === 'tentacle2' || this.characterId === 'warrior' || this.characterId === 'monkeyking' ? 85 : this.characterId === 'bubblegum2' || this.characterId === 'crag' ? 75 : 55;
+        this.comboTimer = this.characterId === 'aimbot' ? AIMBOT_COMBO_WINDOW_FRAMES : this.characterId === 'white2' || this.characterId === 'legoman' ? LEGO_COMBO_WINDOW_FRAMES : this.characterId === 'legoman2' ? LEGO2_COMBO_WINDOW_FRAMES : this.characterId === 'legoman3' ? LEGO3_COMBO_WINDOW_FRAMES : this.characterId === 'gangster' ? GANGSTER_COMBO_WINDOW_FRAMES : this.characterId === 'warrior2' ? WARRIOR2_COMBO_WINDOW_FRAMES : this.characterId === 'galaxyman' ? GALAXY_COMBO_WINDOW_FRAMES : this.characterId === 'elemental' ? ELEMENTAL_COMBO_WINDOW_FRAMES : this.characterId === 'nova' ? NOVA_COMBO_WINDOW_FRAMES : this.characterId === 'waterboy' ? WATERBOY_COMBO_WINDOW_FRAMES : this.characterId === 'beachdude' ? BEACHDUDE_COMBO_WINDOW_FRAMES : this.characterId === 'naruto' ? NARUTO_COMBO_WINDOW_FRAMES : this.characterId === 'narutorage1' ? NARUTO_RAGE1_COMBO_WINDOW_FRAMES : this.characterId === 'narutokurama' ? NARUTOKURAMA_COMBO_WINDOW_FRAMES : this.characterId === 'monkeyking2' ? 95 : this.characterId === 'spiderman' || this.characterId === 'boxer' || this.characterId === 'tentacle' || this.characterId === 'tentacle2' || this.characterId === 'warrior' || this.characterId === 'monkeyking' ? 85 : this.characterId === 'bubblegum2' || this.characterId === 'crag' ? 75 : 55;
       } else {
         if (type === 'uppercut' && this.characterId === 'light') {
           const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
@@ -8314,6 +8463,52 @@ export default function App() {
         }
       } else if (this.characterId === 'waterboy' && this.state.startsWith('punch')) {
         this.vel.x = this.dir * (this.state === 'punch_5' ? 12 : this.state === 'punch_4' ? 9.5 : 8);
+      } else if (type === 'uppercut' && this.characterId === 'beachdude') {
+        const opp = this.isPlayer ? p2Ref.current : p1Ref.current;
+        const geyserX = opp && !opp.isKO && Math.abs(opp.pos.x - this.pos.x) < 215
+          ? opp.pos.x
+          : this.pos.x + this.dir * 74;
+        const floorY = dimensionsRef.current.height - 160;
+        this.vel.y = -9;
+        this.vel.x = this.dir * 9.5;
+        showFloatingText('REEF GEYSER LAUNCH!');
+        screenShakeRef.current = 24;
+        beachDudeGeysersRef.current.push({
+          id: beachDudeVfxIdRef.current++,
+          x: geyserX,
+          groundY: floorY,
+          width: 68,
+          maxHeight: 245,
+          riseProgress: 0.22,
+          life: 1.0,
+          maxLife: 1.0,
+        });
+        beachDudeSplashBurstsRef.current.push({
+          id: beachDudeVfxIdRef.current++,
+          x: geyserX,
+          y: floorY - 30,
+          radius: 16,
+          maxRadius: 88,
+          life: 0.8,
+          maxLife: 0.8,
+          primaryColor: '#06b6d4',
+          secondaryColor: '#fde047',
+          droplets: 10,
+          rotation: 0.2,
+        });
+        for (let i = 0; i < 16; i++) {
+          particlesRef.current.push({
+            x: geyserX + (Math.random() - 0.5) * 34,
+            y: floorY - 24 - i * 8,
+            vx: (Math.random() - 0.5) * 10,
+            vy: -Math.random() * 17 - 4,
+            life: 0.7,
+            color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#22d3ee' : '#fde047',
+            size: Math.random() * 4.4 + 2,
+          });
+        }
+      } else if (this.characterId === 'beachdude' && this.state.startsWith('punch')) {
+        this.vel.x = this.dir * (this.state === 'punch_5' ? 13 : this.state === 'punch_4' ? 10.5 : 8.5);
       } else if (type === 'uppercut' && this.characterId === 'naruto') {
         this.vel.y = -11;
         this.vel.x = this.dir * 8.5;
@@ -8435,9 +8630,9 @@ export default function App() {
 
       if (type === 'dash') {
         soundFx.playDash();
-        const dSpeed = this.gumSwordActive ? 22 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 45 : 40) : this.characterId === 'crag' ? 24 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'elemental' ? 29 : this.characterId === 'legoman3' ? 30 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'master' ? 29 : this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'white2' || this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : this.characterId === 'titan' ? 35 : this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : 28);
+        const dSpeed = this.gumSwordActive ? 22 : (this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 45 : 40) : this.characterId === 'crag' ? 24 : this.characterId === 'legoman' || this.characterId === 'warrior2' ? 25 : this.characterId === 'elemental' ? 29 : this.characterId === 'legoman3' ? 30 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 31 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 36 : 31) : this.characterId === 'master' ? 29 : this.characterId === 'lightning' || this.characterId === 'narutokurama' ? 42 : this.characterId === 'lightning2' || this.characterId === 'narutorage1' ? 40 : this.characterId === 'spiderman' ? 39 : this.characterId === 'white2' || this.characterId === 'legoman2' ? 38 : this.characterId === 'qattara' || this.characterId === 'monkeyking' || this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'beachdude' ? 37 : this.characterId === 'superman' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'aimbot' ? 36 : this.characterId === 'dragon2' || this.characterId === 'mecca' || this.characterId === 'tentacle2' ? 35 : this.characterId === 'titan' ? 35 : this.characterId === 'dragon' || this.characterId === 'gangster' ? 34 : this.characterId === 'bubblegum2' || this.characterId === 'tentacle' ? 33 : 28);
         this.vel.x = this.dir * dSpeed;
-        this.dashCooldown = this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 18 : 22) : this.characterId === 'narutorage1' || this.characterId === 'narutokurama' ? 20 : this.characterId === 'legoman2' ? 24 : this.characterId === 'nova' || this.characterId === 'naruto' ? 26 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 28 : this.characterId === 'white2' || this.characterId === 'warrior' || this.characterId === 'gungirl' ? 30 : this.characterId === 'legoman3' || this.characterId === 'tentacle2' ? 32 : this.characterId === 'aimbot' || this.characterId === 'mecca' || this.characterId === 'tentacle' ? 34 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 28 : 36) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 38 : this.characterId === 'warrior2' ? 44 : this.characterId === 'legoman' ? 46 : this.characterId === 'crag' ? 48 : 45;
+        this.dashCooldown = this.characterId === 'monkeyking2' ? (this.monkeyKing2TransformTimer > 0 ? 18 : 22) : this.characterId === 'narutorage1' || this.characterId === 'narutokurama' ? 20 : this.characterId === 'legoman2' ? 24 : this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'beachdude' ? 26 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 28 : this.characterId === 'white2' || this.characterId === 'warrior' || this.characterId === 'gungirl' ? 30 : this.characterId === 'legoman3' || this.characterId === 'tentacle2' ? 32 : this.characterId === 'aimbot' || this.characterId === 'mecca' || this.characterId === 'tentacle' ? 34 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 28 : 36) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 38 : this.characterId === 'warrior2' ? 44 : this.characterId === 'legoman' ? 46 : this.characterId === 'crag' ? 48 : 45;
         if (this.characterId === 'monkeyking2') {
           for (let p = 0; p < 10; p++) {
             particlesRef.current.push({
@@ -8512,7 +8707,7 @@ export default function App() {
             this.state = 'idle';
             this.vel.x = 0;
           }
-        }, this.characterId === 'white2' || this.characterId === 'narutokurama' || this.characterId === 'monkeyking2' ? 140 : this.characterId === 'narutorage1' ? 145 : this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'legoman2' ? 155 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 160 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 165 : this.characterId === 'tentacle2' ? 170 : this.characterId === 'mecca' || this.characterId === 'tentacle' ? 175 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 155 : 185) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 180 : this.characterId === 'legoman3' ? 185 : this.characterId === 'warrior2' ? 205 : this.characterId === 'legoman' ? 210 : this.characterId === 'crag' ? 220 : 200);
+        }, this.characterId === 'white2' || this.characterId === 'narutokurama' || this.characterId === 'monkeyking2' ? 140 : this.characterId === 'narutorage1' ? 145 : this.characterId === 'nova' || this.characterId === 'naruto' || this.characterId === 'legoman2' || this.characterId === 'beachdude' ? 155 : this.characterId === 'spiderman' || this.characterId === 'monkeyking' || this.characterId === 'galaxyman' || this.characterId === 'waterboy' || this.characterId === 'gangster' ? 160 : this.characterId === 'warrior' || this.characterId === 'gungirl' ? 165 : this.characterId === 'tentacle2' ? 170 : this.characterId === 'mecca' || this.characterId === 'tentacle' ? 175 : this.characterId === 'boxer' ? (this.boxerMadnessTimer > 0 ? 155 : 185) : this.characterId === 'bubblegum2' || this.characterId === 'elemental' ? 180 : this.characterId === 'legoman3' ? 185 : this.characterId === 'warrior2' ? 205 : this.characterId === 'legoman' ? 210 : this.characterId === 'crag' ? 220 : 200);
         return;
       }
 
@@ -8561,6 +8756,8 @@ export default function App() {
         ? (this.state === 'punch_1' ? 56 : this.state === 'punch_2' ? 62 : this.state === 'punch_3' ? 72 : this.state === 'punch_4' ? 84 : this.state === 'punch_5' ? 102 : 90)
         : this.characterId === 'waterboy'
         ? (this.state === 'punch_1' ? 56 : this.state === 'punch_2' ? 62 : this.state === 'punch_3' ? 72 : this.state === 'punch_4' ? 84 : this.state === 'punch_5' ? 102 : 90)
+        : this.characterId === 'beachdude'
+        ? (this.state === 'punch_1' ? 54 : this.state === 'punch_2' ? 60 : this.state === 'punch_3' ? 70 : this.state === 'punch_4' ? 82 : this.state === 'punch_5' ? 98 : 88)
         : this.characterId === 'naruto'
         ? (this.state === 'punch_1' ? 54 : this.state === 'punch_2' ? 60 : this.state === 'punch_3' ? 70 : this.state === 'punch_4' ? 82 : this.state === 'punch_5' ? 98 : 88)
         : this.characterId === 'narutorage1'
@@ -8687,6 +8884,8 @@ export default function App() {
             ? (this.state === 'punch_5' || this.state === 'uppercut' ? 178 : 160)
             : this.characterId === 'waterboy'
             ? (this.state === 'punch_5' || this.state === 'uppercut' ? 178 : 162)
+            : this.characterId === 'beachdude'
+            ? (this.state === 'punch_5' || this.state === 'uppercut' ? 178 : 164)
             : this.characterId === 'naruto'
             ? (this.state === 'punch_5' || this.state === 'uppercut' ? 178 : 162)
             : this.characterId === 'narutorage1'
@@ -10423,6 +10622,54 @@ export default function App() {
                   size: Math.random() * 4 + 2,
                 });
               }
+            } else if (this.characterId === 'beachdude') {
+              if (this.state === 'punch_1') reactionType = 'beachdude_hit_1';
+              else if (this.state === 'punch_2') reactionType = 'beachdude_hit_2';
+              else if (this.state === 'punch_3') reactionType = 'beachdude_hit_3';
+              else if (this.state === 'punch_4') {
+                reactionType = 'beachdude_hit_4';
+                screenShakeRef.current = Math.max(screenShakeRef.current, 18);
+              } else if (this.state === 'punch_5') {
+                reactionType = 'beachdude_hit_5';
+                showFloatingText('HANG-TEN WIPEOUT!');
+                screenShakeRef.current = 32;
+                targetTimeScaleRef.current = 0.22;
+                setTimeout(() => (targetTimeScaleRef.current = 1.0), 120);
+              } else if (this.state === 'uppercut') {
+                reactionType = 'beachdude_uppercut';
+                screenShakeRef.current = 24;
+              }
+              const isBigHit = this.state === 'punch_5' || this.state === 'punch_4' || this.state === 'uppercut';
+              beachDudeSplashBurstsRef.current.push({
+                id: beachDudeVfxIdRef.current++,
+                x: opp.pos.x,
+                y: opp.pos.y - 62,
+                radius: 15,
+                maxRadius: this.state === 'punch_5' ? 128 : isBigHit ? 92 : 66,
+                life: isBigHit ? 0.9 : 0.72,
+                maxLife: isBigHit ? 0.9 : 0.72,
+                primaryColor: this.state === 'punch_5' ? '#fde047' : '#06b6d4',
+                secondaryColor: this.state === 'punch_5' ? '#ff5e5b' : '#67e8f9',
+                droplets: this.state === 'punch_5' ? 12 : 8,
+                rotation: Math.random() * Math.PI,
+              });
+              triggerImpact(
+                opp.pos.x,
+                opp.pos.y - 62,
+                this.state === 'punch_5' ? '#fde047' : '#22d3ee',
+                isBigHit
+              );
+              for (let p = 0; p < (this.state === 'punch_5' ? 22 : 12); p++) {
+                particlesRef.current.push({
+                  x: opp.pos.x + (Math.random() - 0.5) * 26,
+                  y: opp.pos.y - 62 + (Math.random() - 0.5) * 26,
+                  vx: this.dir * (Math.random() * 14 + 4),
+                  vy: (Math.random() - 0.5) * 12 - 2.5,
+                  life: 0.65,
+                  color: p % 3 === 0 ? '#ffffff' : p % 3 === 1 ? '#22d3ee' : '#fde047',
+                  size: Math.random() * 4 + 2,
+                });
+              }
             } else if (this.characterId === 'naruto') {
               if (this.state === 'punch_1') reactionType = 'naruto_taijutsu_1';
               else if (this.state === 'punch_2') reactionType = 'naruto_taijutsu_2';
@@ -10658,6 +10905,8 @@ export default function App() {
         ? (this.state === 'punch_1' ? 145 : this.state === 'punch_2' ? 155 : this.state === 'punch_3' ? 168 : this.state === 'punch_4' ? 185 : this.state === 'punch_5' ? 245 : 225)
         : this.characterId === 'waterboy'
         ? (this.state === 'punch_1' ? 145 : this.state === 'punch_2' ? 155 : this.state === 'punch_3' ? 168 : this.state === 'punch_4' ? 185 : this.state === 'punch_5' ? 245 : 225)
+        : this.characterId === 'beachdude'
+        ? (this.state === 'punch_1' ? 142 : this.state === 'punch_2' ? 152 : this.state === 'punch_3' ? 165 : this.state === 'punch_4' ? 185 : this.state === 'punch_5' ? 240 : 225)
         : this.characterId === 'naruto'
         ? (this.state === 'punch_1' ? 140 : this.state === 'punch_2' ? 150 : this.state === 'punch_3' ? 165 : this.state === 'punch_4' ? 180 : this.state === 'punch_5' ? 240 : 220)
         : this.characterId === 'narutorage1'
@@ -10703,14 +10952,14 @@ export default function App() {
         : this.characterId === 'light'
         ? (this.state === 'punch_4' ? 220 : this.state === 'punch_5' ? 340 : this.state === 'uppercut' ? 320 : 160)
         : (this.characterId === 'titan' ? 270 : 300);
-      if (this.characterId !== 'legoman' && this.characterId !== 'legoman2' && this.characterId !== 'legoman3' && this.characterId !== 'gangster' && this.characterId !== 'tentacle2' && this.characterId !== 'warrior2' && this.characterId !== 'aimbot' && this.characterId !== 'elemental' && this.characterId !== 'nova' && this.characterId !== 'waterboy' && this.characterId !== 'naruto' && this.characterId !== 'narutorage1' && this.characterId !== 'narutokurama' && this.characterId !== 'galaxyman' && this.characterId !== 'monkeyking' && this.characterId !== 'monkeyking2' && this.characterId !== 'warrior' && this.characterId !== 'boxer' && this.characterId !== 'mecca' && this.characterId !== 'crag' && this.characterId !== 'bubblegum2' && this.characterId !== 'white2' && this.characterId !== 'spiderman' && this.characterId !== 'master' && this.characterId !== 'light' && this.characterId !== 'lightning' && this.characterId !== 'lightning2' && this.characterId !== 'superman' && this.characterId !== 'mech' && this.characterId !== 'cloner' && this.characterId !== 'qattara' && this.characterId !== 'dragon2') {
+      if (this.characterId !== 'legoman' && this.characterId !== 'legoman2' && this.characterId !== 'legoman3' && this.characterId !== 'gangster' && this.characterId !== 'tentacle2' && this.characterId !== 'warrior2' && this.characterId !== 'aimbot' && this.characterId !== 'elemental' && this.characterId !== 'nova' && this.characterId !== 'waterboy' && this.characterId !== 'beachdude' && this.characterId !== 'naruto' && this.characterId !== 'narutorage1' && this.characterId !== 'narutokurama' && this.characterId !== 'galaxyman' && this.characterId !== 'monkeyking' && this.characterId !== 'monkeyking2' && this.characterId !== 'warrior' && this.characterId !== 'boxer' && this.characterId !== 'mecca' && this.characterId !== 'crag' && this.characterId !== 'bubblegum2' && this.characterId !== 'white2' && this.characterId !== 'spiderman' && this.characterId !== 'master' && this.characterId !== 'light' && this.characterId !== 'lightning' && this.characterId !== 'lightning2' && this.characterId !== 'superman' && this.characterId !== 'mech' && this.characterId !== 'cloner' && this.characterId !== 'qattara' && this.characterId !== 'dragon2') {
         if (this.state === 'punch_3' || this.state === 'kick_4') duration = this.characterId === 'titan' ? 380 : 450;
         if (this.state === 'uppercut') duration = this.characterId === 'titan' ? 440 : 500;
       }
 
       setTimeout(() => {
         if (this.state.startsWith('punch') || this.state === 'kick_4' || this.state === 'uppercut') {
-          if (this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'legoman3' || this.characterId === 'gangster' || this.characterId === 'tentacle2' || this.characterId === 'warrior2' || this.characterId === 'aimbot' || this.characterId === 'elemental' || this.characterId === 'nova' || this.characterId === 'waterboy' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'narutokurama' || this.characterId === 'galaxyman' || this.characterId === 'monkeyking' || this.characterId === 'monkeyking2' || this.characterId === 'warrior' || this.characterId === 'crag' || this.characterId === 'bubblegum2' || this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'mecca' || (this.state !== 'punch_3' && this.state !== 'punch_5' && this.state !== 'kick_4')) this.state = 'idle';
+          if (this.characterId === 'legoman' || this.characterId === 'legoman2' || this.characterId === 'legoman3' || this.characterId === 'gangster' || this.characterId === 'tentacle2' || this.characterId === 'warrior2' || this.characterId === 'aimbot' || this.characterId === 'elemental' || this.characterId === 'nova' || this.characterId === 'waterboy' || this.characterId === 'beachdude' || this.characterId === 'naruto' || this.characterId === 'narutorage1' || this.characterId === 'narutokurama' || this.characterId === 'galaxyman' || this.characterId === 'monkeyking' || this.characterId === 'monkeyking2' || this.characterId === 'warrior' || this.characterId === 'crag' || this.characterId === 'bubblegum2' || this.characterId === 'white2' || this.characterId === 'spiderman' || this.characterId === 'mecca' || (this.state !== 'punch_3' && this.state !== 'punch_5' && this.state !== 'kick_4')) this.state = 'idle';
           else {
             setTimeout(() => {
               this.state = 'idle';
@@ -21377,6 +21626,407 @@ export default function App() {
       }, 940);
     }
 
+    // Beach Dude Ultimate 1 (Key C): Hang-Ten Barrel Blitz
+    executeBeachDudeUlt1BarrelBlitz(opp: Fighter) {
+      this.comboIndex = 0;
+      this.state = 'beachdude_ult1_surf';
+      this.animFrame = 0;
+      this.invulnerableTimer = 78;
+      const { width, height } = dimensionsRef.current;
+      const floorY = height - 160;
+      const wallM = getResponsiveWallMargin(width);
+      this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('HANG-TEN BARREL BLITZ!');
+      screenShakeRef.current = 32;
+      targetTimeScaleRef.current = 0.28;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 130);
+
+      beachDudeBarrelWaveRef.current = {
+        ownerIsPlayer: this.isPlayer,
+        x: this.pos.x,
+        groundY: floorY,
+        vx: this.dir * 13,
+        dir: this.dir,
+        width: 175,
+        height: 155,
+        life: 62,
+        maxLife: 62,
+        frame: 0,
+      };
+
+      const surgeDelays = [160, 320, 480];
+      surgeDelays.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+          this.pos.x = Math.max(wallM, Math.min(width - wallM, opp.pos.x - this.dir * (58 - idx * 8)));
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult1_surge', this.dir);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 60,
+            radius: 18,
+            maxRadius: 110,
+            life: 0.78,
+            maxLife: 0.78,
+            primaryColor: '#06b6d4',
+            secondaryColor: '#fde047',
+            droplets: 10,
+            rotation: idx * 0.45,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 60, '#22d3ee', true);
+          screenShakeRef.current = 24 + idx * 4;
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult1_crash', this.dir);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 58,
+            radius: 26,
+            maxRadius: 175,
+            life: 0.95,
+            maxLife: 0.95,
+            primaryColor: '#fde047',
+            secondaryColor: '#ff5e5b',
+            droplets: 14,
+            rotation: 0.25,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 58, '#fde047', true);
+          screenShakeRef.current = 52;
+          targetTimeScaleRef.current = 0.16;
+          setTimeout(() => (targetTimeScaleRef.current = 1.0), 190);
+        }
+        setTimeout(() => {
+          if (this.state === 'beachdude_ult1_surf') this.state = 'idle';
+        }, 260);
+      }, 690);
+    }
+
+    // Beach Dude Ultimate 2 (Key V): Tropical Cyclone Whirlpool
+    executeBeachDudeUlt2Cyclone(opp: Fighter) {
+      this.comboIndex = 0;
+      this.state = 'beachdude_ult2_vortex';
+      this.animFrame = 0;
+      this.invulnerableTimer = 86;
+      const { width, height } = dimensionsRef.current;
+      const floorY = height - 160;
+      const wallM = getResponsiveWallMargin(width);
+      this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      const vortexX = Math.max(wallM + 40, Math.min(width - wallM - 40, opp.pos.x));
+      showFloatingText('TROPICAL CYCLONE WHIRLPOOL!');
+      screenShakeRef.current = 30;
+      targetTimeScaleRef.current = 0.26;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 130);
+
+      beachDudeCycloneRef.current = {
+        ownerIsPlayer: this.isPlayer,
+        x: vortexX,
+        groundY: floorY,
+        radius: 105,
+        height: 235,
+        life: 65,
+        maxLife: 65,
+        spin: 0,
+      };
+
+      const spinDelays = [140, 290, 440, 590];
+      spinDelays.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          opp.pos.x += (vortexX - opp.pos.x) * 0.55;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult2_spin', idx % 2 === 0 ? 1 : -1);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 62,
+            radius: 16,
+            maxRadius: 96,
+            life: 0.72,
+            maxLife: 0.72,
+            primaryColor: idx % 2 === 0 ? '#22d3ee' : '#fde047',
+            secondaryColor: '#ff5e5b',
+            droplets: 9,
+            rotation: idx * 0.6,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 62, idx % 2 === 0 ? '#22d3ee' : '#fde047', true);
+          screenShakeRef.current = 24;
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        const spoutX = opp && !opp.isKO ? opp.pos.x : vortexX;
+        beachDudeGeysersRef.current.push({
+          id: beachDudeVfxIdRef.current++,
+          x: spoutX,
+          groundY: floorY,
+          width: 112,
+          maxHeight: 360,
+          riseProgress: 0.35,
+          life: 1.15,
+          maxLife: 1.15,
+        });
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult2_spout', this.dir);
+          triggerImpact(opp.pos.x, opp.pos.y - 64, '#ff5e5b', true);
+          screenShakeRef.current = 54;
+          targetTimeScaleRef.current = 0.14;
+          setTimeout(() => (targetTimeScaleRef.current = 1.0), 200);
+        }
+        setTimeout(() => {
+          if (this.state === 'beachdude_ult2_vortex') this.state = 'idle';
+        }, 280);
+      }, 780);
+    }
+
+    // Beach Dude Ultimate 3 (Key B): Chapter 1: Endless Summer Tsunami
+    executeBeachDudeUlt3Tsunami(opp: Fighter) {
+      this.comboIndex = 0;
+      this.state = 'beachdude_ult3_tsunami';
+      this.animFrame = 0;
+      this.invulnerableTimer = 98;
+      const { width, height } = dimensionsRef.current;
+      const floorY = height - 160;
+      const wallM = getResponsiveWallMargin(width);
+      this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      showFloatingText('ENDLESS SUMMER TSUNAMI!');
+      screenShakeRef.current = 36;
+      targetTimeScaleRef.current = 0.24;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 150);
+
+      beachDudeBarrelWaveRef.current = {
+        ownerIsPlayer: this.isPlayer,
+        x: this.pos.x - this.dir * 80,
+        groundY: floorY,
+        vx: this.dir * 16,
+        dir: this.dir,
+        width: 245,
+        height: 215,
+        life: 72,
+        maxLife: 72,
+        frame: 0,
+      };
+
+      const geyserDelays = [180, 380, 580];
+      geyserDelays.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO) return;
+          const gx = opp && !opp.isKO
+            ? Math.max(wallM + 30, Math.min(width - wallM - 30, opp.pos.x))
+            : Math.max(wallM + 30, Math.min(width - wallM - 30, this.pos.x + this.dir * (90 + idx * 55)));
+          beachDudeGeysersRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: gx,
+            groundY: floorY,
+            width: 82,
+            maxHeight: 295,
+            riseProgress: 0.28,
+            life: 0.95,
+            maxLife: 0.95,
+          });
+          if (opp && !opp.isKO) {
+            this.totalHits++;
+            if (this.isPlayer) {
+              setComboCount(this.totalHits);
+              maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+            }
+            opp.takeHit('beachdude_ult3_surge', this.dir);
+            beachDudeSplashBurstsRef.current.push({
+              id: beachDudeVfxIdRef.current++,
+              x: opp.pos.x,
+              y: opp.pos.y - 60,
+              radius: 20,
+              maxRadius: 120,
+              life: 0.85,
+              maxLife: 0.85,
+              primaryColor: '#ffffff',
+              secondaryColor: '#22d3ee',
+              droplets: 11,
+              rotation: idx * 0.5,
+            });
+            triggerImpact(opp.pos.x, opp.pos.y - 60, '#22d3ee', true);
+            screenShakeRef.current = 32 + idx * 5;
+          }
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (opp && !opp.isKO) {
+          this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+          this.pos.x = Math.max(wallM, Math.min(width - wallM, opp.pos.x - this.dir * 52));
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult3_tsunami', this.dir);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 54,
+            radius: 30,
+            maxRadius: 215,
+            life: 1.1,
+            maxLife: 1.1,
+            primaryColor: '#fde047',
+            secondaryColor: '#06b6d4',
+            droplets: 14,
+            rotation: 0.15,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 54, '#fde047', true);
+          screenShakeRef.current = 66;
+          targetTimeScaleRef.current = 0.12;
+          setTimeout(() => (targetTimeScaleRef.current = 1.0), 230);
+        }
+        setTimeout(() => {
+          if (this.state === 'beachdude_ult3_tsunami') this.state = 'idle';
+        }, 320);
+      }, 880);
+    }
+
+    // Beach Dude Ultimate 4 (Key N): Solar Surfboard Meteor Drop
+    executeBeachDudeUlt4SolarMeteor(opp: Fighter) {
+      this.comboIndex = 0;
+      this.state = 'beachdude_ult4_meteor';
+      this.animFrame = 0;
+      this.invulnerableTimer = 104;
+      const { width, height } = dimensionsRef.current;
+      const floorY = height - 160;
+      const wallM = getResponsiveWallMargin(width);
+      this.dir = opp.pos.x >= this.pos.x ? 1 : -1;
+      const dropX = Math.max(wallM + 35, Math.min(width - wallM - 35, opp.pos.x));
+      showFloatingText('SOLAR SURFBOARD METEOR!');
+      screenShakeRef.current = 38;
+      targetTimeScaleRef.current = 0.2;
+      setTimeout(() => (targetTimeScaleRef.current = 1.0), 160);
+
+      beachDudeSolarMeteorRef.current = {
+        ownerIsPlayer: this.isPlayer,
+        x: dropX,
+        y: floorY - 460,
+        targetY: floorY - 36,
+        vy: 18,
+        dir: this.dir,
+        life: 62,
+        maxLife: 62,
+        impacted: false,
+      };
+
+      const dropHits = [170, 340, 510];
+      dropHits.forEach((delay, idx) => {
+        setTimeout(() => {
+          if (this.isKO || opp.isKO) return;
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult4_drop', this.dir);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 68,
+            radius: 18,
+            maxRadius: 112,
+            life: 0.78,
+            maxLife: 0.78,
+            primaryColor: '#fde047',
+            secondaryColor: '#ff5e5b',
+            droplets: 10,
+            rotation: idx * 0.4,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 68, '#fde047', true);
+          screenShakeRef.current = 34;
+        }, delay);
+      });
+
+      setTimeout(() => {
+        if (this.isKO) return;
+        if (beachDudeSolarMeteorRef.current) {
+          beachDudeSolarMeteorRef.current = {
+            ...beachDudeSolarMeteorRef.current,
+            y: floorY - 36,
+            impacted: true,
+          };
+        }
+        beachDudeGeysersRef.current.push({
+          id: beachDudeVfxIdRef.current++,
+          x: dropX,
+          groundY: floorY,
+          width: 142,
+          maxHeight: 380,
+          riseProgress: 0.42,
+          life: 1.25,
+          maxLife: 1.25,
+        });
+        if (opp && !opp.isKO) {
+          this.totalHits++;
+          if (this.isPlayer) {
+            setComboCount(this.totalHits);
+            maxComboRef.current = Math.max(maxComboRef.current, this.totalHits);
+          }
+          opp.takeHit('beachdude_ult4_nova', this.dir);
+          beachDudeSplashBurstsRef.current.push({
+            id: beachDudeVfxIdRef.current++,
+            x: opp.pos.x,
+            y: opp.pos.y - 54,
+            radius: 32,
+            maxRadius: 230,
+            life: 1.15,
+            maxLife: 1.15,
+            primaryColor: '#ff5e5b',
+            secondaryColor: '#fde047',
+            droplets: 14,
+            rotation: 0.25,
+          });
+          triggerImpact(opp.pos.x, opp.pos.y - 54, '#ff5e5b', true);
+          screenShakeRef.current = 72;
+          targetTimeScaleRef.current = 0.1;
+          setTimeout(() => (targetTimeScaleRef.current = 1.0), 250);
+          for (let p = 0; p < 38; p++) {
+            particlesRef.current.push({
+              x: opp.pos.x + (Math.random() - 0.5) * 54,
+              y: opp.pos.y - 48,
+              vx: (Math.random() - 0.5) * 34,
+              vy: -Math.random() * 26 - 6,
+              life: 0.95,
+              color: p % 3 === 0 ? '#ffffff' : p % 3 === 1 ? '#fde047' : p % 3 === 2 ? '#ff5e5b' : '#22d3ee',
+              size: Math.random() * 6 + 2.5,
+            });
+          }
+        }
+        setTimeout(() => {
+          if (this.state === 'beachdude_ult4_meteor') this.state = 'idle';
+        }, 360);
+      }, 740);
+    }
+
     // Naruto Special (▼ + UP): Shadow Clone Ambush Trap (5.0s CD, 24 DMG)
     executeNarutoCloneTrap() {
       if (this.narutoTrapCooldown > 0 || this.isKO) return;
@@ -24756,6 +25406,36 @@ export default function App() {
         else if (reactionType === 'waterboy_ult2_eruption') showFloatingText('ABYSSAL ERUPTION!');
         else if (reactionType === 'waterboy_ult3_tsunami') showFloatingText('OCEANIC TSUNAMI!');
       } else if (
+        reactionType === 'beachdude_hit_1' ||
+        reactionType === 'beachdude_hit_2' ||
+        reactionType === 'beachdude_far_wave' ||
+        reactionType === 'beachdude_ult1_surge' ||
+        reactionType === 'beachdude_ult2_spin' ||
+        reactionType === 'beachdude_ult4_drop'
+      ) {
+        this.state = 'hit_1';
+      } else if (
+        reactionType === 'beachdude_hit_3' ||
+        reactionType === 'beachdude_hit_4' ||
+        reactionType === 'beachdude_ult3_surge'
+      ) {
+        this.state = 'hit_2';
+      } else if (reactionType === 'beachdude_uppercut') {
+        this.state = 'hit_launch';
+      } else if (
+        reactionType === 'beachdude_hit_5' ||
+        reactionType === 'beachdude_ult1_crash' ||
+        reactionType === 'beachdude_ult2_spout' ||
+        reactionType === 'beachdude_ult3_tsunami' ||
+        reactionType === 'beachdude_ult4_nova'
+      ) {
+        this.awaitingWallCrater = true;
+        this.state = 'hit_launch';
+        if (reactionType === 'beachdude_ult1_crash') showFloatingText('HANG-TEN BARREL BLITZ!');
+        else if (reactionType === 'beachdude_ult2_spout') showFloatingText('TROPICAL CYCLONE!');
+        else if (reactionType === 'beachdude_ult3_tsunami') showFloatingText('ENDLESS SUMMER TSUNAMI!');
+        else if (reactionType === 'beachdude_ult4_nova') showFloatingText('SOLAR BOARD METEOR!');
+      } else if (
         reactionType === 'naruto_taijutsu_1' ||
         reactionType === 'naruto_taijutsu_2' ||
         reactionType === 'naruto_kunai_far' ||
@@ -25250,7 +25930,6 @@ export default function App() {
 
             const dailyMults = retentionOut.dailyBoosterMultipliers;
             const dailyComboMult = matchTypeRef.current === 'ranked' ? dailyMults.comboMultiplier : 1;
-
             const feverBaseBonus = retentionOut.usedCoinFever ? results.coinsEarned : 0;
             const effectiveStyleBonusCoins = Math.round(
               (retentionOut.usedCoinFever ? styleBonusCoins * 2 : styleBonusCoins) * dailyComboMult
@@ -27999,6 +28678,27 @@ export default function App() {
         return;
       }
 
+      // Beach Dude: Summer Wind Chapter 1 Pro Surfer
+      if (this.characterId === 'beachdude') {
+        ctx.save();
+        ctx.scale(BEACHDUDE_SCALE, BEACHDUDE_SCALE);
+        drawFullBeachDudeCanvas(ctx, this.animFrame, this.state, this.angles, lowQ);
+        if (this.state === 'stunned') {
+          ctx.fillStyle = '#fde047';
+          for (let i = 0; i < 3; i++) {
+            const angle = this.animFrame * 0.2 + (i * Math.PI * 2) / 3;
+            const sx = Math.cos(angle) * 20;
+            const sy = -146 + Math.sin(angle) * 6;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
       // Naruto: Uzumaki Shinobi (Shadow Clones, Rasengan, Sage Rasenshuriken & Kurama Bijuudama)
       if (this.characterId === 'naruto') {
         ctx.save();
@@ -28719,6 +29419,12 @@ export default function App() {
     waterBoyGeysersRef.current = [];
     waterBoyWaveRef.current = null;
     waterBoyWhirlpoolRef.current = null;
+    beachDudeWaveShotsRef.current = [];
+    beachDudeSplashBurstsRef.current = [];
+    beachDudeGeysersRef.current = [];
+    beachDudeBarrelWaveRef.current = null;
+    beachDudeCycloneRef.current = null;
+    beachDudeSolarMeteorRef.current = null;
     narutoKunaiRef.current = [];
     narutoClonesRef.current = [];
     narutoSmokeRef.current = [];
@@ -28939,6 +29645,12 @@ export default function App() {
     waterBoyGeysersRef.current = [];
     waterBoyWaveRef.current = null;
     waterBoyWhirlpoolRef.current = null;
+    beachDudeWaveShotsRef.current = [];
+    beachDudeSplashBurstsRef.current = [];
+    beachDudeGeysersRef.current = [];
+    beachDudeBarrelWaveRef.current = null;
+    beachDudeCycloneRef.current = null;
+    beachDudeSolarMeteorRef.current = null;
     narutoKunaiRef.current = [];
     narutoClonesRef.current = [];
     narutoSmokeRef.current = [];
@@ -29213,6 +29925,12 @@ export default function App() {
     waterBoyGeysersRef.current = [];
     waterBoyWaveRef.current = null;
     waterBoyWhirlpoolRef.current = null;
+    beachDudeWaveShotsRef.current = [];
+    beachDudeSplashBurstsRef.current = [];
+    beachDudeGeysersRef.current = [];
+    beachDudeBarrelWaveRef.current = null;
+    beachDudeCycloneRef.current = null;
+    beachDudeSolarMeteorRef.current = null;
     narutoKunaiRef.current = [];
     narutoClonesRef.current = [];
     narutoSmokeRef.current = [];
@@ -29288,6 +30006,7 @@ export default function App() {
         const isNarutoRage1 = playableId === 'narutorage1' && type !== 'dummy';
         const isNaruto = playableId === 'naruto' && type !== 'dummy';
         const isWaterBoy = playableId === 'waterboy' && type !== 'dummy';
+        const isBeachDude = playableId === 'beachdude' && type !== 'dummy';
         const isNova = playableId === 'nova' && type !== 'dummy';
         const isElemental = playableId === 'elemental' && type !== 'dummy';
         const isGalaxyMan = playableId === 'galaxyman' && type !== 'dummy';
@@ -29326,8 +30045,8 @@ export default function App() {
           character: {
             id: 'dummy',
             playableId: playableId as CharacterId,
-            name: type === 'dummy' ? 'Practice Dummy' : isNarutoKurama ? 'Naruto Kurama Mode' : isNarutoRage1 ? 'Naruto Rage One' : isNaruto ? 'Naruto' : isWaterBoy ? 'Water Boy' : isNova ? 'Nova' : isElemental ? 'Elemental' : isGalaxyMan ? 'Galaxy Man' : isLegoMan3 ? 'Lego Man 3 Audacity' : isLegoMan2 ? 'LEGO Man 2' : isLegoMan ? 'Lego Man' : isGangster ? 'Gangster' : isMonkeyKing ? 'Monkey King' : isGunGirl ? 'Gun Girl' : isAimbot ? 'Aimbot' : isWarrior2 ? 'Warrior 2' : isWarrior ? 'Warrior' : isTentacle2 ? 'Tentacle Man 2' : isTentacle ? 'Tentacle Man' : isBoxer ? 'Boxer' : isMecca ? 'Mecca' : isCrag ? 'Crag' : isBubblegum2 ? 'Bubblegum 2' : isSpiderman ? 'Spider-Man' : isWhite2 ? 'Stickman Pro V2' : isLightning2 ? 'Lightning V2' : isDragon2 ? 'Drag On 2' : isQattara ? 'Qattara' : isCloner ? 'Cloner' : isMech ? 'Forge' : isSuperman ? 'Superman' : isLight ? 'Light' : isMaster ? 'Master' : isTitan ? 'Titan' : isBubblegum ? 'Bubblegum Girl' : isDragon ? 'Drag On' : isLightning ? 'Flash' : 'Stickman Pro',
-            color: type === 'dummy' ? '#94a3b8' : isNarutoKurama ? '#facc15' : isNarutoRage1 ? '#ef4444' : isNaruto ? '#f97316' : isWaterBoy ? '#0ea5e9' : isNova ? '#fde047' : isElemental ? '#f59e0b' : isGalaxyMan ? '#38bdf8' : isLegoMan3 ? '#fde047' : isLegoMan2 ? '#ef4444' : isLegoMan ? '#facc15' : isGangster ? '#f59e0b' : isMonkeyKing ? '#fbbf24' : isGunGirl ? '#cbd5e1' : isAimbot ? '#22d3ee' : isWarrior2 ? '#cbd5e1' : isWarrior ? '#cbd5e1' : isTentacle2 ? '#dc2626' : isTentacle ? '#10b981' : isBoxer ? '#ef4444' : isMecca ? '#22d3ee' : isCrag ? '#64748b' : isBubblegum2 ? '#f43f5e' : isSpiderman ? '#ef4444' : isWhite2 ? '#f8fafc' : isLightning2 ? '#38bdf8' : isDragon2 ? '#f97316' : isQattara ? '#e2e8f0' : isCloner ? '#10b981' : isMech ? '#f97316' : isSuperman ? '#2563eb' : isLight ? '#fef08a' : isMaster ? '#8b5cf6' : isTitan ? '#f59e0b' : isBubblegum ? '#ec4899' : isDragon ? '#ef4444' : isLightning ? '#ef4444' : '#ffffff',
+            name: type === 'dummy' ? 'Practice Dummy' : isBeachDude ? 'Beach Dude' : isNarutoKurama ? 'Naruto Kurama Mode' : isNarutoRage1 ? 'Naruto Rage One' : isNaruto ? 'Naruto' : isWaterBoy ? 'Water Boy' : isNova ? 'Nova' : isElemental ? 'Elemental' : isGalaxyMan ? 'Galaxy Man' : isLegoMan3 ? 'Lego Man 3 Audacity' : isLegoMan2 ? 'LEGO Man 2' : isLegoMan ? 'Lego Man' : isGangster ? 'Gangster' : isMonkeyKing ? 'Monkey King' : isGunGirl ? 'Gun Girl' : isAimbot ? 'Aimbot' : isWarrior2 ? 'Warrior 2' : isWarrior ? 'Warrior' : isTentacle2 ? 'Tentacle Man 2' : isTentacle ? 'Tentacle Man' : isBoxer ? 'Boxer' : isMecca ? 'Mecca' : isCrag ? 'Crag' : isBubblegum2 ? 'Bubblegum 2' : isSpiderman ? 'Spider-Man' : isWhite2 ? 'Stickman Pro V2' : isLightning2 ? 'Lightning V2' : isDragon2 ? 'Drag On 2' : isQattara ? 'Qattara' : isCloner ? 'Cloner' : isMech ? 'Forge' : isSuperman ? 'Superman' : isLight ? 'Light' : isMaster ? 'Master' : isTitan ? 'Titan' : isBubblegum ? 'Bubblegum Girl' : isDragon ? 'Drag On' : isLightning ? 'Flash' : 'Stickman Pro',
+            color: type === 'dummy' ? '#94a3b8' : isBeachDude ? '#06b6d4' : isNarutoKurama ? '#facc15' : isNarutoRage1 ? '#ef4444' : isNaruto ? '#f97316' : isWaterBoy ? '#0ea5e9' : isNova ? '#fde047' : isElemental ? '#f59e0b' : isGalaxyMan ? '#38bdf8' : isLegoMan3 ? '#fde047' : isLegoMan2 ? '#ef4444' : isLegoMan ? '#facc15' : isGangster ? '#f59e0b' : isMonkeyKing ? '#fbbf24' : isGunGirl ? '#cbd5e1' : isAimbot ? '#22d3ee' : isWarrior2 ? '#cbd5e1' : isWarrior ? '#cbd5e1' : isTentacle2 ? '#dc2626' : isTentacle ? '#10b981' : isBoxer ? '#ef4444' : isMecca ? '#22d3ee' : isCrag ? '#64748b' : isBubblegum2 ? '#f43f5e' : isSpiderman ? '#ef4444' : isWhite2 ? '#f8fafc' : isLightning2 ? '#38bdf8' : isDragon2 ? '#f97316' : isQattara ? '#e2e8f0' : isCloner ? '#10b981' : isMech ? '#f97316' : isSuperman ? '#2563eb' : isLight ? '#fef08a' : isMaster ? '#8b5cf6' : isTitan ? '#f59e0b' : isBubblegum ? '#ec4899' : isDragon ? '#ef4444' : isLightning ? '#ef4444' : '#ffffff',
             specialty: '',
             title: '',
           },
@@ -29481,6 +30200,12 @@ export default function App() {
     waterBoyGeysersRef.current = [];
     waterBoyWaveRef.current = null;
     waterBoyWhirlpoolRef.current = null;
+    beachDudeWaveShotsRef.current = [];
+    beachDudeSplashBurstsRef.current = [];
+    beachDudeGeysersRef.current = [];
+    beachDudeBarrelWaveRef.current = null;
+    beachDudeCycloneRef.current = null;
+    beachDudeSolarMeteorRef.current = null;
     narutoKunaiRef.current = [];
     narutoClonesRef.current = [];
     narutoSmokeRef.current = [];
@@ -32437,6 +33162,66 @@ export default function App() {
         waterBoyWhirlpoolRef.current = stepWaterBoyWhirlpool(waterBoyWhirlpoolRef.current, ts);
       }
 
+      if (beachDudeWaveShotsRef.current.length > 0) {
+        const steppedWaves = stepBeachDudeWaveShots(beachDudeWaveShotsRef.current, ts, dimensionsRef.current.width);
+        const remainingWaves: BeachDudeWaveShot[] = [];
+        for (let i = 0; i < steppedWaves.length; i++) {
+          const s = steppedWaves[i];
+          if (!s.hit) {
+            const owner = s.ownerIsPlayer ? p1 : p2;
+            const opp = s.ownerIsPlayer ? p2 : p1;
+            if (opp && !opp.isKO) {
+              const dist = Math.hypot(opp.pos.x - s.x, (opp.pos.y - 56) - s.y);
+              if (dist <= s.radius + 44) {
+                s.hit = true;
+                if (owner) {
+                  owner.totalHits++;
+                  if (owner.isPlayer) {
+                    setComboCount(owner.totalHits);
+                    maxComboRef.current = Math.max(maxComboRef.current, owner.totalHits);
+                  }
+                }
+                opp.takeHit('beachdude_far_wave', s.dir);
+                soundFx.playHit(65, owner ? owner.totalHits : 1, true);
+                beachDudeSplashBurstsRef.current.push({
+                  id: beachDudeVfxIdRef.current++,
+                  x: opp.pos.x,
+                  y: opp.pos.y - 58,
+                  radius: 16,
+                  maxRadius: 96,
+                  life: 0.85,
+                  maxLife: 0.85,
+                  primaryColor: '#06b6d4',
+                  secondaryColor: '#fde047',
+                  droplets: 10,
+                  rotation: 0.25,
+                });
+                triggerImpact(opp.pos.x, opp.pos.y - 58, '#22d3ee', true);
+                screenShakeRef.current = Math.max(screenShakeRef.current, 16);
+                continue;
+              }
+            }
+          }
+          remainingWaves.push(s);
+        }
+        beachDudeWaveShotsRef.current = remainingWaves;
+      }
+      if (beachDudeSplashBurstsRef.current.length > 0) {
+        beachDudeSplashBurstsRef.current = stepBeachDudeSplashBursts(beachDudeSplashBurstsRef.current, ts);
+      }
+      if (beachDudeGeysersRef.current.length > 0) {
+        beachDudeGeysersRef.current = stepBeachDudeReefGeysers(beachDudeGeysersRef.current, ts);
+      }
+      if (beachDudeBarrelWaveRef.current) {
+        beachDudeBarrelWaveRef.current = stepBeachDudeBarrelWave(beachDudeBarrelWaveRef.current, ts, dimensionsRef.current.width);
+      }
+      if (beachDudeCycloneRef.current) {
+        beachDudeCycloneRef.current = stepBeachDudeCycloneVortex(beachDudeCycloneRef.current, ts);
+      }
+      if (beachDudeSolarMeteorRef.current) {
+        beachDudeSolarMeteorRef.current = stepBeachDudeSolarMeteor(beachDudeSolarMeteorRef.current, ts);
+      }
+
       if (narutoKunaiRef.current.length > 0) {
         const steppedKunai = stepNarutoKunai(narutoKunaiRef.current, ts, dimensionsRef.current.width);
         const remainingKunai: NarutoKunaiProjectile[] = [];
@@ -33100,6 +33885,7 @@ export default function App() {
         novaBurstsRef.current.length = 0;
         boxerRingBurstsRef.current.length = 0;
         waterBoySplashBurstsRef.current.length = 0;
+        beachDudeSplashBurstsRef.current.length = 0;
         narutoRage1RoarWavesRef.current.length = 0;
         narutoKuramaWavesRef.current.length = 0;
         impactRingsRef.current.length = 0;
@@ -33284,6 +34070,7 @@ export default function App() {
             activeMatchCharId === 'naruto' ||
             activeMatchCharId === 'narutorage1' ||
             activeMatchCharId === 'gangster' ||
+            activeMatchCharId === 'beachdude' ||
             activeMatchCharId === 'warrior' ||
             activeMatchCharId === 'aimbot'
           ? 'ULT READY · [C / V / B / N]'
@@ -33321,7 +34108,7 @@ export default function App() {
       const pipR = (compactEvades ? 4.2 : 5) * scale;
       const spacing = (compactEvades ? 12 : 15.5) * scale;
 
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = SUMMER_WIND_EVENT_ACTIVE ? '#f1f5f9' : '#94a3b8';
       ctx.font = `700 ${Math.round((compactEvades ? 8 : 9.5) * scale)}px "JetBrains Mono", monospace`;
       ctx.textAlign = right ? 'right' : 'left';
 
@@ -33398,6 +34185,55 @@ export default function App() {
       } else if (currentMapId === 'miyagi_dojo') {
         ctx.fillStyle = '#180e08';
         ctx.fillRect(0, 0, fullCanvasW, height);
+      } else if (SUMMER_WIND_EVENT_ACTIVE) {
+        // Summer Wind Chapter 1 Sunlit Beach Shoreline Sky & Ocean Backdrop
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+        skyGrad.addColorStop(0, '#073556');
+        skyGrad.addColorStop(0.38, '#0284c7');
+        skyGrad.addColorStop(0.68, '#22d3ee');
+        skyGrad.addColorStop(0.84, '#fed7aa');
+        skyGrad.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, fullCanvasW, height);
+
+        // Warm golden horizon sun glow
+        if (!lowQ) {
+          const sunX = fullCanvasW * 0.72;
+          const sunY = height * 0.34;
+          const sunGlow = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, Math.max(240, fullCanvasW * 0.36));
+          sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+          sunGlow.addColorStop(0.35, 'rgba(251, 191, 36, 0.28)');
+          sunGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = sunGlow;
+          ctx.fillRect(0, 0, fullCanvasW, height);
+        }
+
+        // Animated coastal ocean swells behind shoreline
+        const timeSec = Date.now() * 0.001;
+        const horizonY = Math.max(140, height - 235);
+        ctx.fillStyle = 'rgba(3, 105, 161, 0.48)';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        for (let wx = 0; wx <= fullCanvasW + 60; wx += 60) {
+          const wy = horizonY + computeWaveOffset(wx * 0.015, 7, 1.8, timeSec);
+          ctx.lineTo(wx, wy);
+        }
+        ctx.lineTo(fullCanvasW, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY + 26);
+        for (let wx = 0; wx <= fullCanvasW + 60; wx += 60) {
+          const wy = horizonY + 26 + computeWaveOffset(wx * 0.018 + 1.4, 6, 2.3, timeSec);
+          ctx.lineTo(wx, wy);
+        }
+        ctx.lineTo(fullCanvasW, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
       } else {
         ctx.fillStyle = '#050507';
         ctx.fillRect(0, 0, fullCanvasW, height);
@@ -33523,6 +34359,33 @@ export default function App() {
         );
         miyagiDojoBgCacheRef.current = dojoBgCache;
         drawMiyagiDojoWorldStage(ctx, width, height, floorY, wallM, activeQuality, miyagiDojoStateRef.current, dojoBgCache);
+      } else if (SUMMER_WIND_EVENT_ACTIVE) {
+        // Summer Wind Chapter 1 Sunlit Coral Shore Borders & Golden Sand Deck
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.72)';
+        ctx.lineWidth = Math.min(35, Math.max(16, wallM * 0.45));
+        ctx.beginPath();
+        ctx.moveTo(wallM, -height * 3);
+        ctx.lineTo(wallM, floorY);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(width - wallM, -height * 3);
+        ctx.lineTo(width - wallM, floorY);
+        ctx.stroke();
+
+        // Warm golden sand deck below floorY + seafoam crest line
+        const sandGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 200);
+        sandGrad.addColorStop(0, '#fde68a');
+        sandGrad.addColorStop(0.24, '#f59e0b');
+        sandGrad.addColorStop(1, '#92400e');
+        ctx.fillStyle = sandGrad;
+        ctx.fillRect(-width, floorY, width * 3, 240);
+
+        ctx.strokeStyle = '#cffafe';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-width, floorY);
+        ctx.lineTo(width * 2, floorY);
+        ctx.stroke();
       } else {
         ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = Math.min(35, Math.max(16, wallM * 0.45));
@@ -34162,6 +35025,16 @@ export default function App() {
         geysers: waterBoyGeysersRef.current,
         wave: waterBoyWaveRef.current,
         whirlpool: waterBoyWhirlpoolRef.current,
+        animFrame: p1.animFrame,
+        isLowQuality: lowQ,
+      });
+      drawBeachDudeWorldVfx(ctx, {
+        waveShots: beachDudeWaveShotsRef.current,
+        splashBursts: beachDudeSplashBurstsRef.current,
+        geysers: beachDudeGeysersRef.current,
+        barrelWave: beachDudeBarrelWaveRef.current,
+        cycloneVortex: beachDudeCycloneRef.current,
+        solarMeteor: beachDudeSolarMeteorRef.current,
         animFrame: p1.animFrame,
         isLowQuality: lowQ,
       });
@@ -34823,7 +35696,7 @@ export default function App() {
         p2.maxHp,
         p2GhostHpRef.current
       );
-      drawEvadeCharges(rightX, hudY + (20 * scale), p2.evadeCharges, p2.evadeRechargeTimer, true, p2.maxEvadeCharges);
+      drawEvadeCharges(rightX, hudY + (31 * scale), p2.evadeCharges, p2.evadeRechargeTimer, true, p2.maxEvadeCharges);
     };
 
     const animate = () => {
@@ -34982,17 +35855,18 @@ export default function App() {
     if (!showSettings) return null;
     const modalBlurCls = qualityConfig.allowBackdropBlur ? 'backdrop-blur-md' : '';
 
-    return (
-      <div
-        className={`fixed inset-0 z-[999] flex items-center justify-center p-2 sm:p-4 bg-[#030408]/90 ${modalBlurCls}`}
-        style={{ paddingRight: rightDeadZonePx > 0 ? `${rightDeadZonePx + 12}px` : undefined }}
-      >
+    if (!SUMMER_WIND_EVENT_ACTIVE) {
+      return (
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="settings-modal-title"
-          className="arcade-chamfer bg-slate-950 border border-amber-400/35 w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.85)] text-slate-100 flex flex-col"
+          className={`fixed inset-0 z-[999] flex items-center justify-center p-2 sm:p-4 bg-[#030408]/90 ${modalBlurCls}`}
+          style={{ paddingRight: rightDeadZonePx > 0 ? `${rightDeadZonePx + 12}px` : undefined }}
         >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-modal-title"
+            className="arcade-chamfer bg-slate-950 border border-amber-400/35 w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.85)] text-slate-100 flex flex-col"
+          >
           {/* Header */}
           <div className={`p-4 sm:p-5 border-b border-white/10 flex items-center justify-between sticky top-0 bg-slate-950/95 ${modalBlurCls} z-10`}>
             <div className="flex items-center gap-3 min-w-0">
@@ -35504,6 +36378,418 @@ export default function App() {
           </div>
         </div>
       </div>
+      );
+    }
+
+    return (
+      <div
+        className={`fixed inset-0 z-[999] flex items-center justify-center p-2 sm:p-4 bg-[#03192b]/82 ${modalBlurCls}`}
+        style={{ paddingRight: rightDeadZonePx > 0 ? `${rightDeadZonePx + 12}px` : undefined }}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-modal-title"
+          className="sw-ocean-glass rounded-2xl border border-cyan-300/40 w-full max-w-lg max-h-[90dvh] overflow-hidden shadow-[0_24px_80px_rgba(2,18,34,0.85)] text-slate-50 flex flex-col animate-[sw-burst-pop_0.28s_cubic-bezier(0.22,1,0.36,1)]"
+        >
+          <div className="p-4 sm:p-5 border-b border-cyan-200/20 flex items-center justify-between bg-[#072642]/95 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300/25 to-cyan-400/25 border border-amber-300/50 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+                <Sliders className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 id="settings-modal-title" className="font-display text-lg sm:text-xl font-black uppercase tracking-wider text-white truncate">
+                  {SUMMER_WIND_EVENT.seasonLabel} · Settings
+                </h2>
+                <p className="font-num text-[10px] sm:text-[11px] text-cyan-200/80 truncate">
+                  UI SCALE · SAFE EDGE · ANTI-LAG TIERS · FULLSCREEN
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowSettings(false);
+                setShowResetConfirm(false);
+              }}
+              aria-label="Close settings"
+              className="w-9 h-9 rounded-xl bg-cyan-950/80 hover:bg-rose-500 text-cyan-100 hover:text-white border border-cyan-200/25 flex items-center justify-center transition-all cursor-pointer pointer-events-auto shrink-0 active:scale-95"
+            >
+              <CloseIcon className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="font-display text-sm font-extrabold uppercase tracking-wider text-cyan-300">
+                  Right Crack &amp; Dead-Zone Safe Area
+                </label>
+                <span className="font-num text-[11px] font-bold text-amber-200">
+                  {rightSafePercent}% ({rightDeadZonePx}px)
+                </span>
+              </div>
+              <p className="text-[11px] text-cyan-100/80 mb-2.5 leading-snug">
+                Shift all fighters, HUD bars, menus, and touch buttons away from a cracked or dark right screen edge:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                {[
+                  { pct: 0, label: '0% Off' },
+                  { pct: 12, label: '12% Notch' },
+                  { pct: 30, label: '30% Crack' },
+                  { pct: 50, label: '50% Split' },
+                ].map((opt) => (
+                  <button
+                    key={opt.pct}
+                    type="button"
+                    onClick={() => updateRightSafePercent(opt.pct)}
+                    className={`rounded-xl py-2 px-2 border text-center font-num font-bold text-[11px] transition-all cursor-pointer active:scale-95 ${
+                      rightSafePercent === opt.pct
+                        ? 'bg-cyan-400/25 border-cyan-300 text-white shadow-[0_0_18px_rgba(34,211,238,0.28)]'
+                        : 'bg-cyan-950/60 border-cyan-200/15 text-cyan-100/75 hover:border-cyan-200/40 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="p-3 rounded-xl bg-cyan-950/55 border border-cyan-200/15">
+                <div className="flex items-center justify-between text-[10px] font-num text-cyan-200/80 mb-2">
+                  <span>SAFE AREA SLIDER (0% – 65%)</span>
+                  <span className="text-amber-200 font-bold">Playable {playableWidth}px / {viewportSize.width}px</span>
+                </div>
+                <div className="relative flex items-center h-6">
+                  <div className="absolute inset-x-0 h-2 bg-slate-950/90 border border-cyan-300/30 rounded-full overflow-hidden pointer-events-none">
+                    <div
+                      className="h-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-[width] duration-100"
+                      style={{ width: `${(rightSafePercent / 65) * 100}%` }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={65}
+                    step={1}
+                    value={rightSafePercent}
+                    onChange={(e) => updateRightSafePercent(Number(e.target.value))}
+                    aria-label="Right dead zone percentage"
+                    className="sw-range arcade-range relative z-10 w-full cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-cyan-200/15">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="font-display text-sm font-extrabold uppercase tracking-wider text-amber-300">
+                  Small Phone &amp; UI Scale
+                </label>
+                <span className="font-num text-[11px] font-bold text-amber-200">
+                  {Math.round(uiScale * 100)}%
+                </span>
+              </div>
+              <p className="text-[11px] text-cyan-100/80 mb-2.5">
+                Compact presets keep touch buttons and health bars clear on narrow screens:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                {[
+                  { id: 'small_phone' as const, title: 'Small Phone', sub: '85% Fit' },
+                  { id: 'compact' as const, title: 'Compact', sub: '72% Mini' },
+                  { id: 'standard' as const, title: 'Standard', sub: '100%' },
+                  { id: 'mobile_large' as const, title: 'Large Touch', sub: '122%' },
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => updateUiPreset(p.id)}
+                    className={`rounded-xl p-2.5 border text-left transition-all cursor-pointer active:scale-95 ${
+                      uiPreset === p.id
+                        ? 'bg-amber-400/25 border-amber-300 text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.25)]'
+                        : 'bg-cyan-950/60 border-cyan-200/15 text-cyan-100/75 hover:border-cyan-200/40 hover:text-white'
+                    }`}
+                  >
+                    <div className="font-display font-extrabold text-xs uppercase tracking-wide leading-tight">{p.title}</div>
+                    <div className="font-num text-[10px] opacity-85 mt-0.5">{p.sub}</div>
+                  </button>
+                ))}
+              </div>
+              <div className="p-3 rounded-xl bg-cyan-950/55 border border-cyan-200/15">
+                <div className="flex items-center justify-between text-[10px] font-num text-cyan-200/80 mb-2">
+                  <span>CUSTOM UI SCALE (65% – 130%)</span>
+                  <span className="text-amber-300 font-bold">{Math.round(uiScale * 100)}%</span>
+                </div>
+                <div className="relative flex items-center h-6">
+                  <div className="absolute inset-x-0 h-2 bg-slate-950/90 border border-amber-300/30 rounded-full overflow-hidden pointer-events-none">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-400 to-rose-400 transition-[width] duration-100"
+                      style={{ width: `${Math.max(0, Math.min(100, ((Math.round(uiScale * 100) - 65) / 65) * 100))}%` }}
+                    />
+                  </div>
+                  <input
+                    type="range"
+                    min={65}
+                    max={130}
+                    step={1}
+                    value={Math.round(uiScale * 100)}
+                    onChange={(e) => updateCustomUiScale(Number(e.target.value) / 100)}
+                    aria-label="Custom UI scale percentage"
+                    className="sw-range arcade-range relative z-10 w-full cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-cyan-200/15 space-y-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="font-display text-sm font-extrabold uppercase tracking-wider text-emerald-300">
+                    Graphics &amp; Anti-Lag Quality
+                  </div>
+                  <span className="font-num text-[11px] font-bold text-emerald-300">
+                    {qualityConfig.label.toUpperCase()} ({qualityConfig.badge})
+                  </span>
+                </div>
+                <p className="text-[11px] text-cyan-100/80 mb-2.5 leading-snug">
+                  Select a performance tier to scale particles, glow shadows, trails, craters, grid lines, and blur:
+                </p>
+                <div className="grid grid-cols-5 gap-1.5 mb-2.5">
+                  {GRAPHICS_QUALITY_ORDER.map((tierId) => {
+                    const tier = GRAPHICS_QUALITY_CONFIG[tierId];
+                    const active = graphicsQuality === tierId;
+                    return (
+                      <button
+                        key={tierId}
+                        type="button"
+                        id={`btn-gfx-${tierId}`}
+                        onClick={() => updateGraphicsQuality(tierId)}
+                        className={`rounded-xl py-2 px-1 border text-center transition-all cursor-pointer active:scale-95 ${
+                          active
+                            ? 'bg-gradient-to-b from-cyan-400/35 to-teal-500/25 border-cyan-200 text-white shadow-[0_0_16px_rgba(34,211,238,0.3)]'
+                            : 'bg-cyan-950/60 border-cyan-200/15 text-cyan-100/70 hover:border-cyan-200/40 hover:text-white'
+                        }`}
+                      >
+                        <div className="font-display font-black text-xs uppercase leading-tight tracking-wide">
+                          {tier.shortLabel}
+                        </div>
+                        <div className="font-num text-[8.5px] opacity-80 mt-0.5 truncate">
+                          {tier.badge}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="p-3 rounded-xl bg-cyan-950/60 border border-cyan-200/15 text-[10px] font-num space-y-2">
+                  <div className="font-body text-[11px] text-cyan-50 leading-snug">{qualityConfig.description}</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1.5 border-t border-cyan-200/10 text-[9.5px] text-cyan-100/80">
+                    <div>PARTICLES <strong className="text-white">{Math.round(qualityConfig.particleMultiplier * 100)}%</strong></div>
+                    <div>GLOW <strong className="text-white">{qualityConfig.allowGlow ? `${Math.round(qualityConfig.shadowBlurScale * 100)}%` : 'OFF'}</strong></div>
+                    <div>TRAILS <strong className="text-white">{qualityConfig.allowTrails ? `CAP ${qualityConfig.maxAfterimages}` : 'OFF'}</strong></div>
+                    <div>GRID <strong className="text-white">{qualityConfig.allowArenaGrid ? (qualityConfig.gridStepPx > 120 ? 'SPARSE' : 'FULL') : 'OFF'}</strong></div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <div className="font-display text-sm font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                    {sfxMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-amber-300" />}
+                    <span>Sound Effects (Arcade Synth SFX)</span>
+                  </div>
+                  <div className="text-[11px] text-cyan-100/80 mt-0.5">
+                    Combo chimes, hit impacts, dash whooshes, K.O. gong, and reward fanfare.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!sfxMuted}
+                  onClick={toggleSfx}
+                  aria-label="Toggle sound effects"
+                  className={`relative w-12 h-6 rounded-full transition-colors shrink-0 cursor-pointer border ${
+                    !sfxMuted ? 'bg-amber-400 border-amber-200' : 'bg-slate-900 border-cyan-200/20'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                      !sfxMuted ? 'translate-x-6.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <div>
+                  <div className="font-display text-sm font-extrabold uppercase tracking-wider text-cyan-300">
+                    Camera Screen Shake
+                  </div>
+                  <div className="text-[11px] text-cyan-100/80 mt-0.5">
+                    Toggle impact camera shake during heavy hits and ultimates.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={screenShakeEnabled}
+                  onClick={toggleScreenShake}
+                  aria-label="Toggle camera screen shake"
+                  className={`relative w-12 h-6 rounded-full transition-colors shrink-0 cursor-pointer border ${
+                    screenShakeEnabled ? 'bg-cyan-400 border-cyan-200' : 'bg-slate-900 border-cyan-200/20'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                      screenShakeEnabled ? 'translate-x-6.5' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-cyan-200/15 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-sm font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Monitor className="w-4 h-4 text-cyan-300" />
+                  Fullscreen Display
+                </span>
+                <span className={`font-num text-[10px] font-bold uppercase ${
+                  isFullscreen ? (isNativeFullscreen ? 'text-emerald-300' : 'text-cyan-300') : 'text-cyan-200/75'
+                }`}>
+                  {isFullscreen ? (isNativeFullscreen ? 'MONITOR FULLSCREEN' : 'IMMERSIVE VIEWPORT') : 'WINDOWED'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className={`rounded-xl w-full py-2.5 font-display font-extrabold text-sm uppercase tracking-wider transition-all cursor-pointer border flex items-center justify-center gap-2 ${
+                  isFullscreen
+                    ? 'bg-emerald-500/25 hover:bg-emerald-500/35 border-emerald-300/60 text-emerald-100'
+                    : 'bg-cyan-950/70 hover:bg-cyan-900/70 border-cyan-200/20 text-white'
+                }`}
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                {isFullscreen ? 'Exit Fullscreen Mode' : 'Enter Fullscreen Mode'}
+              </button>
+
+              {isInIframe && (
+                <div className="p-3 rounded-xl bg-cyan-950/65 border border-cyan-300/35 text-[11px] text-cyan-50 leading-relaxed">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="font-display font-extrabold text-xs tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" /> PREVIEW SANDBOX DETECTED
+                    </span>
+                    <span className="font-num text-[9px] text-cyan-300 font-bold uppercase">EMBEDDED FRAME</span>
+                  </div>
+                  <p className="text-[11px] text-cyan-100/80 mb-2">
+                    Monitor fullscreen can be blocked inside embedded frames. Launch in a dedicated tab for full native display:
+                  </p>
+                  <a
+                    href={typeof window !== 'undefined' ? window.location.href : '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-xl w-full py-2 px-3 bg-gradient-to-r from-cyan-400 to-sky-300 hover:brightness-105 text-slate-950 font-display font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open Dedicated Tab</span>
+                  </a>
+                </div>
+              )}
+
+              {isChromeIOS && !isStandalonePWA && (
+                <div className="p-3 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[11px] text-amber-100 leading-relaxed">
+                  <div className="font-display font-extrabold text-xs tracking-wider text-amber-300 mb-1 uppercase">
+                    Chrome on iOS Fullscreen Tip
+                  </div>
+                  <p className="text-[10px] text-amber-100/80 mb-2">
+                    Add to Home Screen via Share to launch borderless without the URL bar.
+                  </p>
+                </div>
+              )}
+
+              {isSafari && !isChromeIOS && !isStandalonePWA && (
+                <div className="p-2.5 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[10px] text-amber-100 leading-relaxed">
+                  <strong>Safari on iOS:</strong> Tap Share &rarr; Add to Home Screen for borderless play.
+                </div>
+              )}
+
+              {isStandalonePWA && (
+                <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-300/35 text-[10px] text-emerald-200 font-num flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5" /> STANDALONE FULLSCREEN ACTIVE
+                </div>
+              )}
+
+              {!isIOS && !isInIframe && (
+                <div className="p-2.5 rounded-xl bg-cyan-950/60 border border-cyan-200/15 text-[10px] text-cyan-200/80 font-num flex items-center gap-1.5">
+                  <Info className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <span>Press F11 or click Enter Fullscreen Mode for native display.</span>
+                </div>
+              )}
+            </div>
+
+            <div className="pt-4 border-t border-cyan-200/15 space-y-3">
+              <button
+                type="button"
+                onClick={resetDisplayDefaults}
+                className="rounded-xl w-full py-2 bg-cyan-950/70 hover:bg-cyan-900/70 border border-cyan-200/20 text-cyan-100 font-display font-bold text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Restore Display Defaults
+              </button>
+
+              <div className="pt-3 border-t border-rose-500/35">
+                <span className="font-display text-sm font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1.5 mb-1">
+                  <ShieldAlert className="w-4 h-4" /> Danger Zone
+                </span>
+                <p className="text-[11px] text-cyan-100/75 mb-2">
+                  Reset all XP, ranks, rings, coins, and wins back to Novice I (0 XP and 40,000 Welcome Coins):
+                </p>
+                {!showResetConfirm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowResetConfirm(true)}
+                    className="rounded-xl w-full py-2 bg-rose-950/75 hover:bg-rose-900 border border-rose-400/50 text-rose-100 font-display font-extrabold text-xs uppercase tracking-wider transition-all cursor-pointer pointer-events-auto"
+                  >
+                    Reset All Ranks &amp; Rings
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleResetProfile();
+                        setShowSettings(false);
+                        setShowResetConfirm(false);
+                      }}
+                      className="rounded-xl w-full py-2.5 bg-rose-600 hover:bg-rose-500 border border-rose-300 text-white font-display font-black text-sm uppercase tracking-widest transition-all cursor-pointer pointer-events-auto"
+                    >
+                      Confirm Complete Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowResetConfirm(false)}
+                      className="rounded-xl w-full py-2 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-100 font-display font-bold text-xs uppercase cursor-pointer pointer-events-auto transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3 sm:p-4 bg-[#06223a]/95 border-t border-cyan-200/20 flex justify-end shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setShowSettings(false);
+                setShowResetConfirm(false);
+              }}
+              className="sw-wave-cta rounded-xl px-6 py-2 bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-400 text-slate-950 font-display font-black text-sm uppercase tracking-widest shadow-lg shadow-amber-400/25 cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all pointer-events-auto flex items-center justify-center"
+            >
+              <span>DONE</span>
+            </button>
+          </div>
+        </div>
+      </div>
     );
   };
 
@@ -35538,10 +36824,13 @@ export default function App() {
           color: `${activeTheme.primary}cc`,
         },
   });
-  const appWrapperClass =
-    isFullscreen && !isNativeFullscreen
-      ? 'fixed inset-0 w-screen h-[100dvh] z-40 bg-[#050507] overflow-hidden select-none'
-      : 'relative w-full h-full bg-[#050507] overflow-hidden select-none';
+  const appWrapperClass = SUMMER_WIND_EVENT_ACTIVE
+    ? (isFullscreen && !isNativeFullscreen
+        ? 'fixed inset-0 w-screen h-[100dvh] z-40 bg-[#04233b] overflow-hidden select-none'
+        : 'relative w-full h-full bg-[#04233b] overflow-hidden select-none')
+    : (isFullscreen && !isNativeFullscreen
+        ? 'fixed inset-0 w-screen h-[100dvh] z-40 bg-[#050507] overflow-hidden select-none'
+        : 'relative w-full h-full bg-[#050507] overflow-hidden select-none');
 
   return (
     <div className={appWrapperClass}>
@@ -35556,7 +36845,11 @@ export default function App() {
       {/* Global toast notice on Home / Character Select */}
       {!isLoading && screen !== 'match' && floatingMsg.show && (
         <div
-          className="fixed top-3 z-[90] -translate-x-1/2 px-3.5 py-1.5 arcade-chamfer-sm bg-slate-900/95 border border-amber-400/50 text-amber-200 font-num text-[11px] font-bold shadow-lg pointer-events-none"
+          className={
+            SUMMER_WIND_EVENT_ACTIVE
+              ? 'fixed top-3 z-[90] -translate-x-1/2 px-4 py-1.5 rounded-xl sw-ocean-glass border border-cyan-300/60 text-amber-200 font-num text-[11px] font-bold shadow-[0_8px_28px_rgba(2,18,34,0.65)] pointer-events-none animate-[sw-burst-pop_0.25s_cubic-bezier(0.22,1,0.36,1)]'
+              : 'fixed top-3 z-[90] -translate-x-1/2 px-3.5 py-1.5 arcade-chamfer-sm bg-slate-900/95 border border-amber-400/50 text-amber-200 font-num text-[11px] font-bold shadow-lg pointer-events-none'
+          }
           style={{ left: `${playableWidth / 2}px`, maxWidth: `${Math.max(180, playableWidth - 24)}px` }}
         >
           {floatingMsg.text}
@@ -35684,7 +36977,11 @@ export default function App() {
           data-map={activeMapId}
           data-gfx={graphicsQuality}
           data-dojo-crashes="0"
-          className="relative w-full h-full bg-[#050507] overflow-hidden select-none touch-none"
+          className={
+            SUMMER_WIND_EVENT_ACTIVE
+              ? 'relative w-full h-full bg-[#06263d] overflow-hidden select-none touch-none'
+              : 'relative w-full h-full bg-[#050507] overflow-hidden select-none touch-none'
+          }
         >
           {/* Right Crack Blackout Barrier */}
           {rightDeadZonePx > 0 && (
@@ -35697,7 +36994,10 @@ export default function App() {
 
           {/* Top Header Bar - Stays strictly inside playableWidth */}
           {(() => {
-            const topBarBlur = qualityConfig.allowBackdropBlur ? 'backdrop-blur-md' : '';
+            const topBarBlur = !SUMMER_WIND_EVENT_ACTIVE && qualityConfig.allowBackdropBlur ? 'backdrop-blur-md' : '';
+            const barBtnBase = SUMMER_WIND_EVENT_ACTIVE
+              ? 'px-2.5 py-1 rounded-xl bg-[#072b47]/92 hover:bg-[#0a3a5e] border border-cyan-300/40 text-cyan-50 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shadow-md'
+              : `px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} shadow-md`;
             return (
           <div
             className="top-bar flex items-center justify-between gap-1 px-2 sm:px-3 py-1.5 pointer-events-auto z-20"
@@ -35706,7 +37006,7 @@ export default function App() {
             <div className="flex items-center gap-1 sm:gap-2">
               <button
                 type="button"
-                className={`px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} shadow-md`}
+                className={barBtnBase}
                 id="btn-return-menu"
                 onClick={() => {
                   if (
@@ -35735,7 +37035,11 @@ export default function App() {
 
               <button
                 type="button"
-                className={`px-2 py-1 rounded-lg bg-sky-950/80 hover:bg-sky-900 border border-sky-500/50 text-sky-300 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`}
+                className={
+                  SUMMER_WIND_EVENT_ACTIVE
+                    ? `px-2.5 py-1 rounded-xl bg-cyan-500/25 hover:bg-cyan-400/35 border border-cyan-300/60 text-cyan-100 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`
+                    : `px-2 py-1 rounded-lg bg-sky-950/80 hover:bg-sky-900 border border-sky-500/50 text-sky-300 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`
+                }
                 onClick={() => setShowCharInfo(true)}
                 title="View Moves & Dual Ultimates"
               >
@@ -35747,7 +37051,11 @@ export default function App() {
                   <button
                     type="button"
                     id="btn-training-switch-char"
-                    className={`px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`}
+                    className={
+                      SUMMER_WIND_EVENT_ACTIVE
+                        ? `px-2.5 py-1 rounded-xl bg-amber-400/25 hover:bg-amber-400/40 border border-amber-300/70 text-amber-100 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`
+                        : `px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`
+                    }
                     onClick={() => {
                       setShowCharInfo(false);
                       setPendingMatch((prev) =>
@@ -35781,11 +37089,13 @@ export default function App() {
                       setPendingMatch((prev) => (prev ? { ...prev, mapId: nextMap } : prev));
                       showFloatingText(`MAP: ${ARENA_MAPS[nextMap].name.toUpperCase()}`);
                     }}
-                    className={`px-2 py-1 rounded-lg border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${topBarBlur} ${
+                    className={`px-2 py-1 ${SUMMER_WIND_EVENT_ACTIVE ? 'rounded-xl' : 'rounded-lg'} border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${topBarBlur} ${
                       activeMapId === 'miyagi_dojo'
                         ? 'bg-emerald-500/25 hover:bg-emerald-500/35 border-emerald-400/70 text-emerald-200'
                         : activeMapId === 'frozen_tundra'
                         ? 'bg-sky-500/25 hover:bg-sky-500/35 border-sky-400/70 text-sky-200'
+                        : SUMMER_WIND_EVENT_ACTIVE
+                        ? 'bg-[#072b47]/88 hover:bg-[#0a3a5e] border-cyan-300/40 text-cyan-50'
                         : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-slate-200'
                     }`}
                     title="Cycle Arena Map for free in Training (Classic / Frozen Tundra / Miyagi-Do's Dojo)"
@@ -35797,7 +37107,11 @@ export default function App() {
             </div>
 
             {playableWidth >= 560 && (
-              <div className={`hidden sm:flex items-center gap-1.5 px-3 py-0.5 arcade-chamfer-sm bg-slate-950/75 border border-slate-800/80 text-[10px] font-num text-slate-400 ${topBarBlur}`}>
+              <div className={
+                SUMMER_WIND_EVENT_ACTIVE
+                  ? `hidden sm:flex items-center gap-1.5 px-3.5 py-0.5 rounded-xl bg-[#072b47]/82 border border-cyan-300/35 text-[10px] font-num text-cyan-100 ${topBarBlur}`
+                  : `hidden sm:flex items-center gap-1.5 px-3 py-0.5 arcade-chamfer-sm bg-slate-950/75 border border-slate-800/80 text-[10px] font-num text-slate-400 ${topBarBlur}`
+              }>
                 {matchType === 'ranked' && (
                   <span className="flex items-center gap-1.5">
                     <span>
@@ -35867,7 +37181,7 @@ export default function App() {
                 type="button"
                 id="btn-cycle-graphics"
                 onClick={cycleGraphicsQuality}
-                className={`px-2 py-1 rounded-lg border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
+                className={`px-2 py-1 ${SUMMER_WIND_EVENT_ACTIVE ? 'rounded-xl' : 'rounded-lg'} border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
                   graphicsQuality === 'potato'
                     ? 'bg-lime-950/90 border-lime-400/70 text-lime-300'
                     : graphicsQuality === 'low'
@@ -35876,6 +37190,8 @@ export default function App() {
                     ? 'bg-sky-950/90 border-sky-400/70 text-sky-300'
                     : graphicsQuality === 'ultra'
                     ? 'bg-purple-950/90 border-purple-400/70 text-purple-300'
+                    : SUMMER_WIND_EVENT_ACTIVE
+                    ? 'bg-[#072b47]/92 hover:bg-[#0a3a5e] border-cyan-300/40 text-amber-300'
                     : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-amber-300'
                 }`}
                 title="Cycle Graphics & Anti-Lag Quality (Ultra / Max / Medium / Low / Potato)"
@@ -35885,7 +37201,7 @@ export default function App() {
 
               <button
                 type="button"
-                className={`px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`}
+                className={barBtnBase}
                 onClick={resetRound}
                 title="Reset Match Round"
               >
@@ -35894,9 +37210,11 @@ export default function App() {
 
               <button
                 type="button"
-                className={`px-2 py-1 rounded-lg border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
+                className={`px-2 py-1 ${SUMMER_WIND_EVENT_ACTIVE ? 'rounded-xl' : 'rounded-lg'} border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
                   isFullscreen
                     ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-300'
+                    : SUMMER_WIND_EVENT_ACTIVE
+                    ? 'bg-[#072b47]/92 hover:bg-[#0a3a5e] border-cyan-300/40 text-cyan-50'
                     : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-slate-200'
                 }`}
                 onClick={toggleFullscreen}
@@ -35908,9 +37226,11 @@ export default function App() {
               <button
                 type="button"
                 id="btn-toggle-sfx-match"
-                className={`px-2 py-1 rounded-lg border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
+                className={`px-2 py-1 ${SUMMER_WIND_EVENT_ACTIVE ? 'rounded-xl' : 'rounded-lg'} border font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur} ${
                   sfxMuted
                     ? 'bg-rose-950/90 border-rose-500/60 text-rose-300'
+                    : SUMMER_WIND_EVENT_ACTIVE
+                    ? 'bg-[#072b47]/92 hover:bg-[#0a3a5e] border-cyan-300/40 text-amber-300'
                     : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-amber-300'
                 }`}
                 onClick={toggleSfx}
@@ -35922,7 +37242,7 @@ export default function App() {
 
               <button
                 type="button"
-                className={`px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 font-mono text-[10px] sm:text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${topBarBlur}`}
+                className={barBtnBase}
                 onClick={() => {
                   setShowSettings(true);
                   setShowResetConfirm(false);
@@ -36050,6 +37370,8 @@ export default function App() {
                 ? 'RASENGAN'
                 : activeChar.id === 'waterboy'
                 ? 'TIDAL WAVE'
+                : activeChar.id === 'beachdude'
+                ? 'BARREL BLZ'
                 : activeChar.id === 'nova'
                 ? 'HYPER BLITZ'
                 : activeChar.id === 'elemental'
@@ -36144,6 +37466,8 @@ export default function App() {
                 ? 'BARRAGE'
                 : activeChar.id === 'waterboy'
                 ? 'WHIRLPOOL'
+                : activeChar.id === 'beachdude'
+                ? 'CYCLONE'
                 : activeChar.id === 'nova'
                 ? 'EYE LASER'
                 : activeChar.id === 'elemental'
@@ -36245,6 +37569,8 @@ export default function App() {
                   ? 'SHURIKEN'
                   : activeChar.id === 'waterboy'
                   ? 'TSUNAMI'
+                  : activeChar.id === 'beachdude'
+                  ? 'TSUNAMI'
                   : activeChar.id === 'nova'
                   ? 'STARFALL'
                   : activeChar.id === 'elemental'
@@ -36329,7 +37655,7 @@ export default function App() {
                 }}
                 onPointerCancel={() => setKey('ultimate4', false)}
               >
-                {activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
+                {activeChar.id === 'narutokurama' ? 'COLOS [N]' : activeChar.id === 'narutorage1' ? 'RAMPAGE' : activeChar.id === 'naruto' ? 'KURAMA' : activeChar.id === 'beachdude' ? 'METEOR [N]' : activeChar.id === 'warrior' ? 'SKY SLAM' : activeChar.id === 'aimbot' ? '32-ORBIT' : activeChar.id === 'galaxyman' ? 'ASTRAL' : activeChar.id === 'legoman' ? 'WEAPON SYS' : activeChar.id === 'legoman2' ? 'SPDR-VERSE' : activeChar.id === 'legoman3' ? 'MEGA TRAIN' : activeChar.id === 'gangster' ? 'VAN SWARM' : activeChar.id === 'monkeyking2' ? 'NIRVANA' : activeChar.id === 'monkeyking' ? '72 CLONES' : activeChar.id === 'gungirl' ? 'GUNSHIP' : activeChar.id === 'tentacle2' ? 'ORBIT DRP' : activeChar.id === 'tentacle' ? 'ABYSS CAGE' : activeChar.id === 'mecca' ? 'OMEGA VRTX' : activeChar.id === 'crag' ? 'METEOR' : 'SYMBIOTE'}
               </button>
               );
             })()}

@@ -470,6 +470,18 @@ const FIGHTER_PRESENTATIONS: Record<CharacterId, FighterPresentation> = {
     primaryButtonClass: 'from-cyan-400 via-sky-400 to-red-500 text-slate-950',
     isMatteZeroVfx: false,
   },
+  beachdude: {
+    code: 'SURF',
+    accentHex: '#06b6d4',
+    secondaryHex: '#ff5e5b',
+    badgeText: 'SUMMER WIND CH.1 · 4 ULTS',
+    combatBrief: 'Surfboard Carves · Barrel Waves · Solar Meteor · 4 Ults',
+    stanceSubtitle: 'Beach Dude · Summer Wind Chapter 1 Pro Surfer',
+    emblemBgStyle: 'linear-gradient(135deg, #0284c7 0%, #06b6d4 45%, #ff5e5b 100%)',
+    selectedCardClass: 'border-cyan-400 bg-cyan-950/40 ring-1 ring-amber-300/80',
+    primaryButtonClass: 'from-cyan-400 via-amber-300 to-rose-400 text-slate-950',
+    isMatteZeroVfx: false,
+  },
 };
 
 export function getFighterPresentation(id: CharacterId | string): FighterPresentation {

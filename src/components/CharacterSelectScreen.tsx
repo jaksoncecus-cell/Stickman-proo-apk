@@ -13,8 +13,10 @@ import {
   Settings,
   Shuffle,
   Sparkles,
+  Sun,
   Swords,
   Unlock,
+  Waves,
   X,
   Zap,
 } from 'lucide-react';
@@ -116,6 +118,13 @@ import {
   NarutoKuramaStage,
   drawFullNarutoKuramaCanvas,
 } from '../game/narutoKuramaGraphics';
+import {
+  BEACHDUDE_SCALE,
+  drawFullBeachDudeCanvas,
+} from '../game/beachDudeGraphics';
+import { isSummerWindActive, SUMMER_WIND_EVENT } from '../game/summerWindEvent';
+import { SummerWindBackdrop } from './SummerWindBackdrop';
+import { DopamineBurst } from './DopamineBurst';
 import { Dragon2SvgPreview } from './Dragon2SvgPreview';
 
 interface CharacterSelectScreenProps {
@@ -175,6 +184,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [unlockNotice, setUnlockNotice] = useState<string | null>(null);
   const [unlockSuccessNotice, setUnlockSuccessNotice] = useState<string | null>(null);
+  const [unlockBurstKey, setUnlockBurstKey] = useState<number>(0);
   const [unlockedList, setUnlockedList] = useState<string[]>(() => getUnlockedCharacters());
   const [trainingTrialsUsed, setTrainingTrialsUsed] = useState<Record<string, number>>(() => getTrainingTrialsUsed());
   const [currentCoins, setCurrentCoins] = useState<number>(userCoins);
@@ -242,6 +252,7 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
     setUnlockedList(updatedUnlocked);
     setUnlockNotice(null);
     setUnlockSuccessNotice(`UNLOCKED ${char.name.toUpperCase()}! READY FOR COMBAT!`);
+    setUnlockBurstKey((k) => k + 1);
     soundFx.playCharacterUnlock();
   };
 
@@ -305,6 +316,8 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
           ? 'rgba(245, 158, 11, 0.54)'
           : selectedChar.id === 'nova'
           ? 'rgba(253, 224, 71, 0.56)'
+          : selectedChar.id === 'beachdude'
+          ? 'rgba(6, 182, 212, 0.62)'
           : selectedChar.id === 'waterboy'
           ? 'rgba(14, 165, 233, 0.56)'
           : selectedChar.id === 'naruto'
@@ -348,10 +361,58 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
           : 'rgba(245, 158, 11, 0.3)';
       ctx.fillStyle = glowColor;
       ctx.beginPath();
-      const podiumShift = selectedChar.id === 'crag' ? 70 : selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 76 : selectedChar.id === 'monkeyking2' ? 46 : selectedChar.id === 'elemental' ? 70 : selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' ? 70 : selectedChar.id === 'galaxyman' ? 72 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 70 : selectedChar.id === 'titan' ? 68 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 64 : selectedChar.id === 'warrior2' ? 72 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 66 : 58;
-      const podiumRx = selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 84 : selectedChar.id === 'titan' || selectedChar.id === 'warrior2' ? 76 : selectedChar.id === 'galaxyman' ? 74 : selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'monkeyking2' ? 72 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 70 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 68 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 64 : 58;
-      ctx.ellipse(centerX, centerY + podiumShift, podiumRx, selectedChar.id === 'monkeyking2' ? 11 : (selectedChar.id === 'titan' || selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' || selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'warrior2') ? 18 : 15, 0, 0, Math.PI * 2);
+      const podiumShift = selectedChar.id === 'crag' ? 70 : selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 76 : selectedChar.id === 'monkeyking2' ? 46 : selectedChar.id === 'elemental' ? 70 : selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'beachdude' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' ? 70 : selectedChar.id === 'galaxyman' ? 72 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 70 : selectedChar.id === 'titan' ? 68 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 64 : selectedChar.id === 'warrior2' ? 72 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 66 : 58;
+      const podiumRx = selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' ? 84 : selectedChar.id === 'titan' || selectedChar.id === 'warrior2' ? 76 : selectedChar.id === 'galaxyman' ? 74 : selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'beachdude' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'monkeyking2' ? 72 : selectedChar.id === 'lightning2' || selectedChar.id === 'boxer' ? 70 : selectedChar.id === 'legoman' || selectedChar.id === 'legoman2' || selectedChar.id === 'legoman3' || selectedChar.id === 'gangster' ? 68 : selectedChar.id === 'warrior' || selectedChar.id === 'aimbot' || selectedChar.id === 'gungirl' || selectedChar.id === 'monkeyking' ? 64 : 58;
+      ctx.ellipse(centerX, centerY + podiumShift, podiumRx, selectedChar.id === 'monkeyking2' ? 11 : (selectedChar.id === 'titan' || selectedChar.id === 'crag' || selectedChar.id === 'tentacle' || selectedChar.id === 'tentacle2' || selectedChar.id === 'elemental' || selectedChar.id === 'nova' || selectedChar.id === 'waterboy' || selectedChar.id === 'beachdude' || selectedChar.id === 'naruto' || selectedChar.id === 'narutorage1' || selectedChar.id === 'narutokurama' || selectedChar.id === 'warrior2') ? 18 : 15, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      if (selectedChar.id === 'beachdude') {
+        const cycle = frame % 210;
+        const previewState =
+          cycle < 45
+            ? 'idle'
+            : cycle < 88
+            ? 'run'
+            : cycle < 112
+            ? 'punch_1'
+            : cycle < 138
+            ? 'punch_4'
+            : cycle < 166
+            ? 'uppercut'
+            : 'beachdude_ult1_barrel';
+        const stateFrame =
+          previewState === 'run'
+            ? cycle - 45
+            : previewState === 'punch_1'
+            ? cycle - 88
+            : previewState === 'punch_4'
+            ? cycle - 112
+            : previewState === 'uppercut'
+            ? cycle - 138
+            : previewState === 'beachdude_ult1_barrel'
+            ? cycle - 166
+            : frame;
+        ctx.save();
+        ctx.translate(centerX, centerY + 68);
+        ctx.scale(0.84 * BEACHDUDE_SCALE, 0.84 * BEACHDUDE_SCALE);
+        drawFullBeachDudeCanvas(
+          ctx,
+          stateFrame,
+          previewState,
+          {
+            head: 0,
+            body: 0,
+            lArm: [0, 0],
+            rArm: [0, 0],
+            lLeg: [0, 0],
+            rLeg: [0, 0],
+          },
+          false
+        );
+        ctx.restore();
+        animId = requestAnimationFrame(render);
+        return;
+      }
 
       if (selectedChar.id === 'tentacle') {
         ctx.save();
@@ -1894,13 +1955,14 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
     return `${char.name} · ${getFighterTheme(char).shortTrait}`;
   };
 
-  return (
-    <div
-      className={`relative w-full h-full bg-[#05060a] text-slate-100 flex flex-col overflow-y-auto ${
-        isNarrowSafeArea ? '' : 'lg:overflow-hidden'
-      } select-none box-border`}
-      style={rightDeadZonePx > 0 ? { paddingRight: `${rightDeadZonePx}px` } : undefined}
-    >
+  if (!isSummerWindActive()) {
+    return (
+      <div
+        className={`relative w-full h-full bg-[#05060a] text-slate-100 flex flex-col overflow-y-auto ${
+          isNarrowSafeArea ? '' : 'lg:overflow-hidden'
+        } select-none box-border`}
+        style={rightDeadZonePx > 0 ? { paddingRight: `${rightDeadZonePx}px` } : undefined}
+      >
       {/* Dynamic Fighter Backdrop Glow */}
       <div
         className="fixed inset-0 pointer-events-none transition-colors duration-300"
@@ -2510,6 +2572,635 @@ export const CharacterSelectScreen: React.FC<CharacterSelectScreenProps> = ({
               <button
                 type="button"
                 className="w-full py-3 arcade-skew-cta font-display font-black italic text-lg tracking-wider uppercase transition-transform hover:scale-[1.015] active:scale-[0.985] shadow-xl cursor-pointer flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 shadow-amber-500/25"
+                onClick={() => handleUnlock(selectedChar)}
+              >
+                <Coins className="w-5 h-5" />
+                <span>UNLOCK FOR {selectedChar.price.toLocaleString()} COINS</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full h-full bg-[#041c2e] text-slate-50 flex flex-col overflow-y-auto overflow-x-hidden ${
+        isNarrowSafeArea ? '' : 'lg:overflow-hidden'
+      } select-none box-border`}
+      style={rightDeadZonePx > 0 ? { paddingRight: `${rightDeadZonePx}px` } : undefined}
+    >
+      <SummerWindBackdrop variant="roster" />
+
+      {/* Top Coastal Roster Header */}
+      <header className="px-3 sm:px-6 py-2.5 border-b border-cyan-300/25 bg-[#052339]/95 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <motion.button
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            className="px-3 py-1.5 rounded-xl bg-[#041d30] border border-cyan-300/35 hover:bg-cyan-950 text-cyan-100 font-display font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-1.5"
+            onClick={onBack}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>MENU</span>
+          </motion.button>
+          <button
+            type="button"
+            className="p-2 rounded-xl bg-[#041d30] border border-cyan-300/35 hover:bg-cyan-950 text-cyan-200 hover:text-amber-300 cursor-pointer transition-colors"
+            onClick={onOpenSettings}
+            title="Open Settings"
+            aria-label="Open Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+          {isInIframe && (
+            <a
+              href={typeof window !== 'undefined' ? window.location.href : '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 font-num font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+              title="Open directly in a new tab for native Chrome fullscreen"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>TAB</span>
+            </a>
+          )}
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              className={`px-2.5 py-1.5 rounded-xl border font-num font-bold text-xs cursor-pointer transition-colors flex items-center gap-1 ${
+                isFullscreen
+                  ? 'bg-cyan-500/25 border-cyan-300 text-cyan-100'
+                  : 'bg-[#041d30] border-cyan-300/35 hover:bg-cyan-950 text-cyan-100'
+              }`}
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isFullscreen && <span>EXIT</span>}
+            </button>
+          )}
+          <div className="pl-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-num font-black uppercase tracking-widest text-amber-300 leading-none mb-0.5">
+              <Sun className="w-3 h-3" />
+              <span>{SUMMER_WIND_EVENT.seasonLabel}</span>
+            </div>
+            <h1 className="font-display font-black italic text-lg sm:text-2xl tracking-wider text-white uppercase leading-none">
+              SELECT FIGHTER
+            </h1>
+            <p className="text-[10px] sm:text-[11px] font-num text-cyan-200/85 leading-tight mt-0.5">
+              {matchType === 'ranked' && (
+                <span>
+                  Ranked vs <strong className="text-white">{opponentName}</strong> ({opponentRank || 'Challenger'}) · Stage:{' '}
+                  <strong className="text-amber-300">{ARENA_MAPS[selectedMapId].name}</strong>
+                </span>
+              )}
+              {matchType === 'quick' && (
+                <span>
+                  Quick ·{' '}
+                  <strong style={{ color: DIFFICULTIES[difficulty].color }}>
+                    {difficulty === 'god' ? 'God Mode' : DIFFICULTIES[difficulty].label}
+                  </strong>
+                </span>
+              )}
+              {matchType === 'training' && (
+                <span>
+                  Training Dojo ·{' '}
+                  <strong className="text-emerald-300">
+                    {ARENA_MAPS[selectedMapId].name} (Free)
+                  </strong>
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {matchType === 'training' && onTrainingMapChange && (
+            <div className="flex items-center gap-1 bg-[#041d30] border border-cyan-300/35 p-1 rounded-xl">
+              {ARENA_MAP_LIST.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-testid={`select-training-map-${m.id}`}
+                  onClick={() => onTrainingMapChange(m.id)}
+                  className={`px-2.5 py-1 rounded-lg font-num font-bold text-[10px] sm:text-[11px] cursor-pointer transition-colors whitespace-nowrap ${
+                    selectedMapId === m.id
+                      ? m.id === 'miyagi_dojo'
+                        ? 'bg-emerald-300 text-slate-950'
+                        : m.id === 'frozen_tundra'
+                        ? 'bg-sky-300 text-slate-950'
+                        : 'bg-amber-300 text-slate-950'
+                      : 'text-cyan-100/80 hover:text-white'
+                  }`}
+                >
+                  {m.shortName}
+                </button>
+              ))}
+            </div>
+          )}
+          <motion.button
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={handlePickRandom}
+            className="px-3 py-1.5 rounded-xl bg-[#041d30] hover:bg-cyan-950 border border-cyan-300/40 text-cyan-200 font-display font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-1.5"
+            title="Pick a random unlocked fighter"
+          >
+            <Shuffle className="w-3.5 h-3.5" />
+            <span>RANDOM</span>
+          </motion.button>
+          <div className="flex items-center gap-1.5 bg-[#041d30] border border-amber-300/55 rounded-xl px-3 py-1.5 shadow-[0_0_16px_rgba(251,191,36,0.2)]">
+            <Coins className="w-3.5 h-3.5 text-amber-300" />
+            <span className="text-xs sm:text-sm font-black font-num text-amber-100 tabular-nums">
+              {currentCoins.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Category Tabs & Fighter Search */}
+      <div className="bg-[#041d30]/90 border-b border-cyan-300/20 px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 z-10 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto">
+          {CATEGORIES.map((tab) => {
+            const isActive = activeCategory === tab.id;
+            const count = CHARACTER_LIST.filter((c) => matchesCategory(c, tab.id)).length;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveCategory(tab.id)}
+                className={`relative px-3 py-1.5 text-[11px] sm:text-xs font-display font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                  isActive ? 'text-slate-950' : 'text-cyan-100/75 hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="roster-category-active-sw"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-gradient-to-r from-cyan-300 via-amber-300 to-rose-300"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+                <span className={`relative z-10 text-[10px] font-num ${isActive ? 'text-slate-900 font-black' : 'text-cyan-300/60'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 text-cyan-300/70 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search fighter or style..."
+            aria-label="Search fighters"
+            className="w-full bg-[#031726]/90 border border-cyan-300/30 focus:border-amber-300 rounded-xl pl-8 pr-7 py-1.5 text-xs font-num text-white placeholder:text-cyan-200/45 outline-none transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-cyan-200 hover:text-white cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Main Split Coastal Boardwalk Stage */}
+      <div
+        className={`relative z-10 flex-1 max-w-[1400px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 ${
+          isNarrowSafeArea ? '' : 'lg:grid-cols-12 lg:min-h-0'
+        } gap-4 items-stretch`}
+      >
+        {/* Left Column: Roster Grid */}
+        <div className={`${isNarrowSafeArea ? '' : 'lg:col-span-6 lg:min-h-0'} flex flex-col gap-2`}>
+          <div className="flex items-center justify-between px-0.5 shrink-0">
+            <h2 className="font-display font-bold text-sm tracking-widest text-cyan-100 uppercase flex items-center gap-2">
+              <Waves className="w-3.5 h-3.5 text-cyan-300" />
+              <span>FIGHTER ROSTER ({filteredList.length}/{CHARACTER_LIST.length})</span>
+            </h2>
+            <span className="text-[10px] font-num text-amber-200/85 uppercase tracking-wider">
+              SUMMER WIND · CH. 1
+            </span>
+          </div>
+
+          {filteredList.length === 0 ? (
+            <div className="flex-1 rounded-2xl border border-dashed border-cyan-300/35 bg-[#041d30]/75 p-8 flex flex-col items-center justify-center text-center gap-3">
+              <p className="text-sm font-display font-bold uppercase tracking-wide text-cyan-100">
+                No fighters match &ldquo;{searchQuery}&rdquo;
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveCategory('all');
+                }}
+                className="px-4 py-2 rounded-xl sw-wave-cta font-display font-black text-xs uppercase tracking-wider cursor-pointer"
+              >
+                <span>SHOW ALL FIGHTERS</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 auto-rows-max gap-2 lg:overflow-y-auto pr-1 content-start pb-2">
+              {filteredList.map((char) => {
+                const isSelected = char.id === selectedId;
+                const isUnlocked = unlockedList.includes(char.id) || char.isFree;
+                const canAfford = !isUnlocked && currentCoins >= char.price;
+                const isBeachEventFighter = char.id === 'beachdude';
+                const theme = getFighterTheme(char);
+                const trialsLeft = isTrainingMode ? getRemainingTrainingTrials(char.id, trainingTrialsUsed) : 0;
+                const masteryLvl = getFighterMasteryProgress(fighterMasteryXp?.[char.id] || 0).level;
+
+                return (
+                  <motion.button
+                    type="button"
+                    key={char.id}
+                    onClick={() => {
+                      soundFx.playUiClick();
+                      setSelectedId(char.id);
+                    }}
+                    whileHover={{ y: -3, scale: 1.015 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={{ duration: 0.14 }}
+                    aria-label={`${char.name} - ${char.title}`}
+                    className={`group text-left p-2.5 rounded-xl border transition-colors cursor-pointer relative flex flex-col justify-between gap-1.5 ${
+                      isSelected
+                        ? 'bg-[#08385a]'
+                        : isBeachEventFighter
+                        ? 'border-amber-300/80 bg-gradient-to-br from-cyan-950/95 via-[#073452]/95 to-amber-950/55 hover:border-amber-200'
+                        : canAfford
+                        ? 'border-emerald-300/60 bg-[#052940]/90 hover:bg-[#073652] hover:border-emerald-200'
+                        : 'border-cyan-300/20 bg-[#042034]/90 hover:bg-[#062d48] hover:border-cyan-300/50'
+                    }`}
+                    style={
+                      isSelected
+                        ? {
+                            borderColor: theme.primary,
+                            boxShadow: `0 12px 26px -10px ${theme.glow}, inset 0 0 0 1px ${theme.primary}66`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-start justify-between gap-1.5 shrink-0">
+                      <div
+                        className="w-7 h-7 rounded-lg border flex items-center justify-center font-display font-black italic text-[11px] shrink-0"
+                        style={{
+                          borderColor: theme.primary,
+                          backgroundColor: `${theme.primary}25`,
+                          color: theme.primary,
+                        }}
+                      >
+                        {theme.code}
+                      </div>
+
+                      {isSelected ? (
+                        isUnlocked ? (
+                          <span className="text-[9px] font-num font-black px-1.5 py-0.5 rounded bg-white text-slate-950 uppercase tracking-wide">
+                            ACTIVE
+                          </span>
+                        ) : isTrainingMode ? (
+                          trialsLeft > 0 ? (
+                            <span className="text-[9px] font-num font-black px-1.5 py-0.5 rounded bg-cyan-300 text-slate-950 uppercase tracking-wide">
+                              TRY {trialsLeft}/{MAX_TRAINING_TRIALS}
+                            </span>
+                          ) : (
+                            <span className="text-[9px] font-num font-black px-1.5 py-0.5 rounded bg-rose-500 text-white uppercase tracking-wide">
+                              0/{MAX_TRAINING_TRIALS} LEFT
+                            </span>
+                          )
+                        ) : (
+                          <span className={`text-[9px] font-num font-black px-1.5 py-0.5 rounded uppercase tracking-wide tabular-nums whitespace-nowrap shrink-0 ${canAfford ? 'bg-emerald-300 text-slate-950' : 'bg-amber-300 text-slate-950'}`}>
+                            {canAfford ? 'UNLOCK!' : `${char.price.toLocaleString()}C`}
+                          </span>
+                        )
+                      ) : isUnlocked ? (
+                        <span className="text-[9px] font-num font-bold text-emerald-300 uppercase flex items-center gap-1">
+                          {masteryLvl > 1 && <span className="text-cyan-200">LV.{masteryLvl}</span>}
+                          <span>READY</span>
+                        </span>
+                      ) : isTrainingMode ? (
+                        trialsLeft > 0 ? (
+                          <span className="text-[9px] font-num font-bold text-cyan-200">
+                            TRY {trialsLeft}/{MAX_TRAINING_TRIALS}
+                          </span>
+                        ) : (
+                          <span className="text-[9px] font-num font-bold text-cyan-200/50">
+                            0/{MAX_TRAINING_TRIALS} USED
+                          </span>
+                        )
+                      ) : canAfford ? (
+                        <span className="text-[9px] font-num font-black px-1.5 py-0.5 rounded bg-emerald-400/20 border border-emerald-300/70 text-emerald-200 flex items-center gap-0.5">
+                          <Unlock className="w-2.5 h-2.5" />
+                          <span>NOW!</span>
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-num font-bold flex items-center gap-0.5 text-cyan-200/80 tabular-nums whitespace-nowrap shrink-0">
+                          <Lock className="w-2.5 h-2.5 opacity-80 shrink-0" />
+                          {char.price.toLocaleString()}C
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="shrink-0">
+                      <div className="font-display font-black text-[15px] uppercase tracking-wide text-white leading-tight truncate flex items-center gap-1">
+                        <span className="truncate">{char.name}</span>
+                        {isBeachEventFighter && (
+                          <span className="text-[8px] font-num font-black px-1 py-0.5 rounded bg-amber-300 text-slate-950 shrink-0">
+                            EVENT
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-body text-cyan-100/75 leading-tight truncate mt-0.5">
+                        {char.title}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 pt-1 border-t border-cyan-300/15 text-[9px] font-num shrink-0">
+                      <span
+                        className="font-bold truncate uppercase"
+                        style={{ color: isSelected ? theme.primary : '#a5f3fc' }}
+                      >
+                        {theme.badgeText || `${char.comboCount}-HIT`}
+                      </span>
+                      <span className="text-cyan-200/70 shrink-0 tabular-nums">SPD {char.speed}</span>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Spotlight Coastal Pavilion & Action Lock-In */}
+        <div
+          className={`${
+            isNarrowSafeArea ? '' : 'lg:col-span-6 lg:min-h-0 lg:overflow-hidden'
+          } flex flex-col justify-between gap-3 sw-ocean-glass rounded-2xl p-3.5 sm:p-4 relative`}
+          style={{
+            borderTopColor: `${selectedTheme.primary}aa`,
+          }}
+        >
+          <DopamineBurst
+            triggerKey={unlockBurstKey}
+            label={`${selectedChar.name.toUpperCase()} UNLOCKED!`}
+            sublabel="SUMMER WIND CHAMPION READY"
+            particleCount={28}
+            radius={150}
+            accent="gold"
+          />
+
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3">
+            {/* Top Preview Stage + Core Stats */}
+            <div className={`grid grid-cols-1 ${isNarrowSafeArea ? '' : 'sm:grid-cols-12'} gap-3.5 items-center`}>
+              <div
+                className={`${
+                  isNarrowSafeArea ? '' : 'sm:col-span-5'
+                } rounded-2xl border border-cyan-300/35 flex flex-col items-center justify-center p-2 relative overflow-hidden min-h-[168px]`}
+                style={{
+                  background: `radial-gradient(circle at 50% 62%, ${selectedTheme.glow}, #041d30 74%)`,
+                }}
+              >
+                <div className="relative z-10 w-full flex flex-col items-center">
+                  {selectedChar.id === 'dragon2' ? (
+                    <Dragon2SvgPreview />
+                  ) : (
+                    <canvas
+                      ref={previewCanvasRef}
+                      width={200}
+                      height={185}
+                      className="w-full h-auto max-w-[162px]"
+                    />
+                  )}
+                  <div className="text-[10px] font-num text-cyan-100 text-center pb-0.5 px-1 leading-tight">
+                    {getStanceCaption(selectedChar)}
+                  </div>
+                  {selectedChar.id === 'galaxyman' && (
+                    <div className="flex items-center gap-1.5 mt-1.5 pb-1" role="group" aria-label="Galaxy Man Skin">
+                      {(['nebula_prime', 'crimson_eclipse'] as GalaxySkinId[]).map((skinId) => {
+                        const active = galaxySkin === skinId;
+                        const pal = GALAXY_SKINS[skinId];
+                        return (
+                          <button
+                            key={skinId}
+                            type="button"
+                            data-testid={`galaxy-skin-${skinId}`}
+                            onClick={() => handleSelectGalaxySkin(skinId)}
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-num font-bold border transition-colors cursor-pointer ${
+                              active
+                                ? skinId === 'crimson_eclipse'
+                                  ? 'bg-rose-500/40 border-rose-300 text-rose-100'
+                                  : 'bg-cyan-500/35 border-cyan-300 text-cyan-100'
+                                : 'bg-[#041d30]/90 border-cyan-300/30 text-cyan-200 hover:text-white'
+                            }`}
+                          >
+                            {pal.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className={`${isNarrowSafeArea ? '' : 'sm:col-span-7'} flex flex-col gap-2`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rotate-45 shrink-0"
+                      style={{ backgroundColor: selectedTheme.primary }}
+                    />
+                    <h3 className="font-display font-black italic text-2xl sm:text-3xl text-white uppercase tracking-wide leading-none">
+                      {selectedChar.name}
+                    </h3>
+                  </div>
+                  <span className="text-[10px] font-num uppercase text-cyan-200 shrink-0 font-bold">
+                    {selectedChar.category} · {selectedChar.comboCount}-HIT
+                  </span>
+                </div>
+
+                <p className="text-xs font-body text-cyan-50/90 leading-relaxed line-clamp-3">
+                  {selectedChar.tagline}
+                </p>
+
+                <div className="space-y-2 mt-1 text-[10px] font-num">
+                  {[
+                    { label: 'SPEED', val: selectedChar.stats.speed, color: selectedTheme.primary },
+                    { label: 'COMBO FLOW', val: selectedChar.stats.combos, color: selectedChar.accentColor },
+                    { label: 'POWER & KNOCKBACK', val: selectedChar.stats.power, color: '#fb7185' },
+                  ].map((stat) => (
+                    <div key={stat.label}>
+                      <div className="flex justify-between text-cyan-200/85 mb-0.5">
+                        <span>{stat.label}</span>
+                        <span className="font-bold text-white">{stat.val}/10</span>
+                      </div>
+                      <div className="w-full bg-[#021422] border border-cyan-300/25 rounded-full h-2 overflow-hidden">
+                        <motion.div
+                          key={`${selectedChar.id}-${stat.label}`}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${stat.val * 10}%` }}
+                          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                          className="h-full rounded-full"
+                          style={{ backgroundColor: stat.color }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Ultimate Arts Grid */}
+            <div className="border-t border-cyan-300/20 pt-3 space-y-2">
+              <h4 className="font-display font-bold text-sm tracking-widest text-amber-300 uppercase flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-300" />
+                <span>
+                  {selectedChar.id === 'elemental'
+                    ? 'ALL-CUTSCENE ULTIMATES (C/V: 100% METER · B: 18S COOLDOWN)'
+                    : selectedChar.ultimates.ult6
+                    ? '8 EVOLVING ULTIMATES (100% METER)'
+                    : 'DEDICATED ULTIMATE ARTS (100% METER)'}
+                </span>
+              </h4>
+
+              <div
+                className={`grid grid-cols-1 ${
+                  selectedChar.ultimates.ult4
+                    ? 'sm:grid-cols-2'
+                    : selectedChar.ultimates.ult3
+                    ? 'sm:grid-cols-3'
+                    : 'sm:grid-cols-2'
+                } gap-2`}
+              >
+                {showcaseUltimates.map((ult, idx) => (
+                  <div
+                    key={ult.key}
+                    className={`p-2.5 rounded-xl bg-[#041d30]/90 border flex flex-col justify-between ${
+                      selectedChar.ultimates.ult5 && !selectedChar.ultimates.ult6 && idx === 4 ? 'sm:col-span-2' : ''
+                    }`}
+                    style={{ borderColor: `${ult.color}55` }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1 gap-1.5">
+                        <span className="font-display font-black text-sm uppercase tracking-wide leading-tight" style={{ color: ult.color }}>
+                          {ult.data.name}
+                        </span>
+                        <span
+                          className="text-[9px] font-num font-bold rounded border px-1.5 py-0.5 shrink-0"
+                          style={{
+                            color: ult.color,
+                            borderColor: `${ult.color}66`,
+                            backgroundColor: `${ult.color}20`,
+                          }}
+                        >
+                          {ult.key}
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-body text-cyan-100/85 leading-snug">
+                        {ult.data.description}
+                      </p>
+                    </div>
+                    <div className="mt-1.5 text-[10px] font-num font-bold" style={{ color: ult.color }}>
+                      {selectedChar.id === 'elemental' && idx === 2
+                        ? `18s Cooldown · No Meter · ${ult.data.damage} DMG`
+                        : `${ult.data.badge} · ${ult.data.damage} DMG`}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Lock-In / Unlock / Training Trial Bar */}
+          <div className="pt-2 border-t border-cyan-300/20 space-y-2 shrink-0">
+            <AnimatePresence>
+              {unlockSuccessNotice && (
+                <motion.div
+                  data-testid="unlock-success-banner"
+                  initial={{ opacity: 0, scale: 0.96, y: 4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500/30 via-cyan-500/30 to-amber-500/30 border border-emerald-300 text-emerald-100 text-xs font-display font-black tracking-wider uppercase text-center flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>{unlockSuccessNotice}</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+                </motion.div>
+              )}
+              {unlockNotice && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="px-3 py-2 rounded-xl bg-rose-950/85 border border-rose-400/60 text-rose-100 text-xs font-num text-center"
+                >
+                  {unlockNotice}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {isSelectedUnlocked ? (
+              <button
+                type="button"
+                className="w-full py-3 rounded-xl font-display font-black italic text-lg sm:text-xl tracking-wider uppercase transition-transform hover:scale-[1.015] active:scale-[0.985] shadow-xl cursor-pointer flex items-center justify-center gap-2"
+                style={{
+                  background: `linear-gradient(135deg, ${selectedTheme.primary}, ${selectedTheme.secondary})`,
+                  color: selectedTheme.textOnPrimary,
+                  boxShadow: `0 12px 28px -8px ${selectedTheme.glow}`,
+                }}
+                onClick={() => onConfirm(selectedId)}
+              >
+                <Flame className="w-5 h-5" />
+                <span>LOCK IN {selectedChar.name.toUpperCase()}</span>
+              </button>
+            ) : isTrainingMode ? (
+              <div className="flex flex-col sm:flex-row gap-2">
+                {selectedRemainingTrials > 0 ? (
+                  <button
+                    type="button"
+                    data-testid="btn-training-trial"
+                    className="flex-1 py-3 rounded-xl font-display font-black text-sm sm:text-base tracking-wider uppercase transition-transform hover:scale-[1.015] active:scale-[0.985] shadow-xl cursor-pointer flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950"
+                    onClick={() => handleStartTrainingTrial(selectedChar)}
+                  >
+                    <span>
+                      TRY IN TRAINING ({selectedRemainingTrials}/{MAX_TRAINING_TRIALS} LEFT)
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    data-testid="btn-training-trial-exhausted"
+                    className="flex-1 py-3 rounded-xl font-display font-black text-sm tracking-wider uppercase flex items-center justify-center gap-2 bg-[#041d30] border border-rose-400/50 text-rose-200/80 cursor-not-allowed opacity-80"
+                  >
+                    <span>
+                      TRAINING TRIALS USED (0/{MAX_TRAINING_TRIALS})
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="sm:w-auto px-5 py-3 rounded-xl sw-wave-cta font-display font-black text-sm sm:text-base tracking-wider uppercase cursor-pointer flex items-center justify-center gap-1.5"
+                  onClick={() => handleUnlock(selectedChar)}
+                >
+                  <Coins className="w-4 h-4" />
+                  <span>UNLOCK · {selectedChar.price.toLocaleString()}C</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="w-full py-3 rounded-xl sw-wave-cta font-display font-black italic text-lg tracking-wider uppercase cursor-pointer flex items-center justify-center gap-2"
                 onClick={() => handleUnlock(selectedChar)}
               >
                 <Coins className="w-5 h-5" />

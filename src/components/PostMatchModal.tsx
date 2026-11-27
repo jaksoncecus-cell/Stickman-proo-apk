@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Award, Box, Check, Coins, Flame, Home, RotateCcw, Shield, Sparkles, TrendingDown, Trophy, Unlock, Zap } from 'lucide-react';
+import { Award, Box, Check, Coins, Flame, Home, RotateCcw, Shield, Sparkles, Sun, TrendingDown, Trophy, Unlock, Waves, Zap } from 'lucide-react';
 import { MatchRewardResult, RankDefinition, calculateRankProgress, getNextRank } from '../game/ranks';
 import {
   AchievementDefinition,
@@ -19,6 +19,8 @@ import {
 } from '../game/retention';
 import { BOOSTER_MAP, BoosterId, BoosterMatchPayout } from '../game/boosters';
 import { soundFx } from '../game/soundEffects';
+import { isSummerWindActive, getSummerWindMatchHeadline } from '../game/summerWindEvent';
+import { DopamineBurst } from './DopamineBurst';
 
 interface PostMatchModalProps {
   isOpen: boolean;
@@ -136,6 +138,7 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
   const cutsceneCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [gambleOutcome, setGambleOutcome] = useState<{ won: boolean; deltaCoins: number; finalBonusCoins: number } | null>(null);
   const [unlockedFighterId, setUnlockedFighterId] = useState<string | null>(null);
+  const [burstKey, setBurstKey] = useState<number>(0);
 
   const boosterExtraCoins = boosterPayout?.extraCoinsAwarded ?? 0;
 
@@ -143,11 +146,14 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
     if (isOpen) {
       setGambleOutcome(null);
       setUnlockedFighterId(null);
+      if (won) {
+        setBurstKey((k) => k + 1);
+      }
       if (boosterExtraCoins > 0) {
         soundFx.playBoosterSurge();
       }
     }
-  }, [isOpen, boosterExtraCoins]);
+  }, [isOpen, boosterExtraCoins, won]);
 
   const microBonusCoinsTotal = microBonuses.reduce((sum, b) => sum + b.coins, 0);
   const dailyExtraCoins = dailyBoosterBonus?.bonusCoins ?? 0;
@@ -308,9 +314,10 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
   const nextRank = currentRank ? getNextRank(currentRank.id) : null;
   const progress = rewards && currentRank ? calculateRankProgress(rewards.updatedProfile.xp, currentRank, nextRank) : 0;
 
-  return (
-    <AnimatePresence>
-      {isOpen && rewards && currentRank && (
+  if (!isSummerWindActive()) {
+    return (
+      <AnimatePresence>
+        {isOpen && rewards && currentRank && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -882,6 +889,607 @@ export const PostMatchModal: React.FC<PostMatchModalProps> = ({
                 data-testid="btn-postmatch-main-menu"
                 onClick={onReturnToMenu}
                 className="py-3 px-5 arcade-chamfer-sm bg-slate-800 hover:bg-slate-700 text-slate-100 font-display font-bold text-sm uppercase tracking-wider transition-colors border border-slate-700 hover:border-slate-500 cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                <Home className="w-4 h-4" />
+                <span>Main Menu</span>
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    );
+  }
+
+  const waveHeadline = getSummerWindMatchHeadline(won, Boolean(rewards?.didRankUp), maxCombo);
+
+  return (
+    <AnimatePresence>
+      {isOpen && rewards && currentRank && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#02121f]/88 backdrop-blur-sm select-none box-border"
+          style={rightDeadZonePx > 0 ? { paddingRight: `${rightDeadZonePx + 12}px` } : undefined}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.88, y: 24 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+            className={`relative w-full max-w-md sw-ocean-glass rounded-2xl border-2 ${
+              won ? 'border-cyan-300/85 shadow-[0_24px_60px_-12px_rgba(34,211,238,0.45)]' : 'border-rose-400/75 shadow-[0_24px_60px_-12px_rgba(244,63,94,0.35)]'
+            } p-4 sm:p-5 text-white max-h-[92dvh] overflow-y-auto`}
+          >
+            <DopamineBurst
+              triggerKey={burstKey}
+              label={rewards.didRankUp ? 'TIDAL RANK UP!' : won ? 'PURE WAVE VICTORY!' : undefined}
+              sublabel={won ? `+${totalCoinsAwarded.toLocaleString()} COINS` : undefined}
+              particleCount={30}
+              radius={160}
+              accent={rewards.didRankUp ? 'gold' : 'aqua'}
+            />
+
+            {/* Coastal Progression Banner */}
+            <div className="mb-2.5 rounded-xl overflow-hidden border border-cyan-300/40 shadow-lg bg-[#041929]">
+              <canvas
+                ref={cutsceneCanvasRef}
+                width={400}
+                height={88}
+                className="w-full h-[84px] block"
+                aria-label="Progression Cutscene Banner"
+              />
+            </div>
+
+            {/* Outcome Header */}
+            <div className="text-center pb-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[10px] font-num font-black uppercase tracking-widest text-cyan-200 mb-0.5">
+                {won ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Waves className="w-3.5 h-3.5 text-rose-300" />}
+                <span>{waveHeadline.kicker}</span>
+              </div>
+              <motion.div
+                initial={{ scale: 1.32, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                className={`font-display font-black italic text-4xl sm:text-5xl tracking-wide uppercase leading-none ${
+                  won
+                    ? 'text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-cyan-200 to-rose-300 drop-shadow-[0_4px_18px_rgba(34,211,238,0.45)]'
+                    : 'text-rose-400 drop-shadow-[0_4px_18px_rgba(244,63,94,0.4)]'
+                }`}
+              >
+                {waveHeadline.headline}
+              </motion.div>
+              <p className="text-xs font-num text-cyan-200/80 mt-1">
+                VS <span className="text-white font-bold">{opponentName}</span>
+                {opponentRank ? ` · ${opponentRank.name}` : ''}
+              </p>
+            </div>
+
+            {/* Streak Shield / 2x Fever / Daily Booster Status */}
+            {(streakSavedByShield || earnedStreakShield || usedCoinFever || dailyBoosterBonus) && (
+              <div className="my-2 space-y-1.5">
+                {dailyBoosterBonus && (dailyBoosterBonus.bonusCoins > 0 || dailyBoosterBonus.bonusXp > 0 || dailyBoosterBonus.crateMultiplier > 1) && (
+                  <div
+                    data-testid="postmatch-daily-booster"
+                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-300 text-amber-100 text-[11px] font-num font-bold flex items-center justify-between gap-2 flex-wrap"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-amber-300" />
+                      <span>
+                        DAILY BOOSTER ({dailyBoosterBonus.coinMultiplier > 1 ? `${dailyBoosterBonus.coinMultiplier}X COINS` : `${dailyBoosterBonus.xpMultiplier}X XP`})
+                      </span>
+                    </span>
+                    <span className="text-yellow-300 font-black tabular-nums">
+                      {dailyBoosterBonus.bonusCoins > 0 ? `+${dailyBoosterBonus.bonusCoins.toLocaleString()} C` : ''}
+                      {dailyBoosterBonus.bonusCoins > 0 && dailyBoosterBonus.bonusXp > 0 ? ' · ' : ''}
+                      {dailyBoosterBonus.bonusXp > 0 ? `+${dailyBoosterBonus.bonusXp} XP` : ''}
+                    </span>
+                  </div>
+                )}
+                {streakSavedByShield && (
+                  <div className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-300 text-emerald-100 text-[11px] font-num font-bold flex items-center justify-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>STREAK SHIELD ACTIVATED — WIN STREAK SAVED!</span>
+                  </div>
+                )}
+                {earnedStreakShield && (
+                  <div className="px-3 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-300 text-cyan-100 text-[11px] font-num font-bold flex items-center justify-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-cyan-300" />
+                    <span>+1 STREAK SHIELD EARNED FOR 4-WIN STREAK!</span>
+                  </div>
+                )}
+                {usedCoinFever && (
+                  <div className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-300 text-amber-100 text-[11px] font-num font-bold flex items-center justify-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-amber-300" />
+                    <span>2X COIN FEVER APPLIED TO THIS MATCH!</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Rank Up / Derank */}
+            {rewards.didRankUp && (
+              <div className="my-2.5 p-2.5 rounded-xl bg-gradient-to-r from-amber-400/25 via-cyan-400/20 to-amber-400/25 border border-amber-300/80 text-center">
+                <span className="text-[11px] font-display font-black tracking-widest text-amber-200 uppercase flex items-center justify-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5" />
+                  RANK UP PROMOTION
+                </span>
+                <div className="text-lg font-display font-black text-white flex items-center justify-center gap-2 mt-0.5 uppercase">
+                  <span className="text-xs font-num rounded bg-amber-400/25 px-1.5 py-0.5 border border-amber-300/50 text-amber-200">
+                    {currentRank.icon}
+                  </span>
+                  <span style={{ color: currentRank.color }}>{currentRank.name}</span>
+                </div>
+              </div>
+            )}
+
+            {rewards.didDerank && (
+              <div className="my-2.5 p-2.5 rounded-xl bg-gradient-to-r from-rose-950/90 via-rose-900/70 to-rose-950/90 border border-rose-400/80 text-center">
+                <span className="text-[11px] font-display font-black tracking-widest text-rose-300 uppercase flex items-center justify-center gap-1.5">
+                  <TrendingDown className="w-3.5 h-3.5" />
+                  RANK DEMOTION
+                </span>
+                <div className="text-lg font-display font-black text-white flex items-center justify-center gap-2 mt-0.5 uppercase">
+                  <span className="text-xs font-num rounded bg-rose-500/20 px-1.5 py-0.5 border border-rose-400/40 text-rose-200">
+                    {currentRank.icon}
+                  </span>
+                  <span style={{ color: currentRank.color }}>{currentRank.name}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Animated Rolling Rewards Grid */}
+            <div className="grid grid-cols-2 gap-2.5 my-2.5">
+              <div className="bg-[#041d30]/90 border border-cyan-300/30 rounded-xl p-2.5 text-center">
+                <div className="text-[10px] font-num text-cyan-200/80 uppercase tracking-wider flex items-center justify-center gap-1">
+                  <Zap className="w-3 h-3 text-cyan-300" />
+                  <span>{rewards.xpEarned >= 0 ? 'XP Earned' : 'XP Loss'}</span>
+                </div>
+                <div
+                  className={`text-2xl font-num font-black mt-0.5 ${
+                    rewards.xpEarned >= 0 ? 'text-cyan-200' : 'text-rose-300'
+                  }`}
+                >
+                  {animatedXp >= 0 ? `+${animatedXp}` : animatedXp}{' '}
+                  <span className="text-xs text-cyan-300/70">XP</span>
+                </div>
+              </div>
+
+              <div className="bg-[#041d30]/90 border border-amber-300/40 rounded-xl p-2.5 text-center">
+                <div className="text-[10px] font-num text-cyan-200/80 uppercase tracking-wider flex items-center justify-center gap-1">
+                  <Coins className="w-3 h-3 text-amber-300" />
+                  <span>Coins Earned</span>
+                </div>
+                <div className="text-2xl font-num font-black text-amber-300 mt-0.5 tabular-nums">
+                  +{animatedCoins.toLocaleString()} <span className="text-xs text-amber-200">C</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Animated Booster Overdrive Surge Breakdown */}
+            {boosterPayout && boosterExtraCoins > 0 && (
+              <motion.div
+                data-testid="postmatch-booster-surge"
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.25, delay: 0.1 }}
+                className="relative overflow-hidden mb-2.5 p-3 rounded-xl bg-gradient-to-br from-cyan-900/75 via-[#062d48] to-amber-900/60 border border-amber-300/70 shadow-lg"
+              >
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                  <div className="w-28 h-full bg-gradient-to-r from-transparent via-white/15 to-transparent sw-gleam" />
+                </div>
+                <div className="relative flex items-center justify-between gap-2 pb-1.5 border-b border-cyan-300/25">
+                  <span className="text-[11px] font-display font-black italic uppercase tracking-wider text-amber-200 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-amber-300" />
+                    <span>BOOSTER OVERDRIVE SURGE</span>
+                  </span>
+                  <span className="text-xs font-num font-black text-amber-300 tabular-nums">
+                    {boosterPayout.totalMultiplier}X · +{boosterExtraCoins.toLocaleString()} C
+                  </span>
+                </div>
+                <div className="relative mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-num font-black uppercase">
+                  {boosterPayout.activeBoosterIds.map((bid, idx) => {
+                    const def = BOOSTER_MAP[bid];
+                    return (
+                      <React.Fragment key={bid}>
+                        {idx > 0 && <span className="text-cyan-400/50">·</span>}
+                        <span style={{ color: def.color }}>{def.shortName}</span>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+                <div className="relative mt-2 space-y-0.5 text-[10px] font-num tabular-nums">
+                  {boosterPayout.multiplierCoins > 0 && (
+                    <div className="flex justify-between text-cyan-100">
+                      <span>Multiplier Surge ({boosterPayout.totalMultiplier}x)</span>
+                      <span className="text-amber-300 font-bold">+{boosterPayout.multiplierCoins.toLocaleString()} C</span>
+                    </div>
+                  )}
+                  {boosterPayout.flatBonusCoins > 0 && (
+                    <div className="flex justify-between text-cyan-100">
+                      <span>{won ? 'Victory Surge Bonus' : 'Salvage Surge Bonus'}</span>
+                      <span className="text-emerald-300 font-bold">+{boosterPayout.flatBonusCoins.toLocaleString()} C</span>
+                    </div>
+                  )}
+                  {boosterPayout.comboHitCoins > 0 && (
+                    <div className="flex justify-between text-cyan-100">
+                      <span>Combo Jackpot ({maxCombo} Hits)</span>
+                      <span className="text-cyan-300 font-bold">+{boosterPayout.comboHitCoins.toLocaleString()} C</span>
+                    </div>
+                  )}
+                  {boosterPayout.crateChargeMultiplier > 1 && (
+                    <div className="flex justify-between text-emerald-300 font-bold">
+                      <span>Crate Magnet Boost</span>
+                      <span>x{boosterPayout.crateChargeMultiplier} CHARGE</span>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+
+            {/* Free Match Booster Drop Banner */}
+            {earnedBooster && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="mb-2.5 px-3 py-2 rounded-xl bg-emerald-950/65 border border-emerald-300/75 flex items-center justify-between gap-2 text-[11px] font-num"
+              >
+                <span className="font-black text-emerald-100 flex items-center gap-1.5 truncate">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">
+                    +{earnedBooster.count} FREE {BOOSTER_MAP[earnedBooster.id].shortName} DROPPED!
+                  </span>
+                </span>
+                {onOpenBoosterShop && (
+                  <button
+                    type="button"
+                    onClick={onOpenBoosterShop}
+                    className="px-2 py-0.5 rounded-lg bg-amber-300 hover:bg-amber-200 text-slate-950 font-black uppercase text-[10px] shrink-0 cursor-pointer"
+                  >
+                    BOOST SHOP
+                  </button>
+                )}
+              </motion.div>
+            )}
+
+            {/* Double-or-Nothing Gamble */}
+            {won && baseCoinsAwarded > 0 && onDoubleOrNothing && (
+              <div className="mb-2.5 p-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-cyan-500/20 border border-amber-300/65 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-num font-black text-amber-200 uppercase tracking-wider flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      {gambleOutcome === null
+                        ? 'DOUBLE-OR-NOTHING RISK FLIP (55% ODDS)'
+                        : gambleOutcome.won
+                        ? 'FLIP WON — MATCH COINS DOUBLED!'
+                        : 'FLIP LOST — REMATCH TO WIN IT BACK!'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-num text-cyan-100/90 truncate">
+                    {gambleOutcome === null
+                      ? `Risk +${baseCoinsAwarded.toLocaleString()} C to win +${(baseCoinsAwarded * 2).toLocaleString()} C!`
+                      : gambleOutcome.won
+                      ? `+${gambleOutcome.deltaCoins.toLocaleString()} Extra Bonus Coins Credited!`
+                      : 'Banked wallet remains untouched.'}
+                  </div>
+                </div>
+                {gambleOutcome === null ? (
+                  <button
+                    type="button"
+                    data-testid="btn-double-or-nothing"
+                    onClick={() => {
+                      const out = onDoubleOrNothing(baseCoinsAwarded);
+                      if (out) {
+                        setGambleOutcome(out);
+                        if (out.won) {
+                          setBurstKey((k) => k + 1);
+                          soundFx.playDoubleWin();
+                        } else {
+                          soundFx.playDoubleFail();
+                        }
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-xl sw-wave-cta font-display font-black text-xs uppercase tracking-wider shrink-0 cursor-pointer"
+                  >
+                    <span>2X FLIP!</span>
+                  </button>
+                ) : (
+                  <span
+                    className={`px-2 py-1 rounded-lg font-num font-black text-[10px] uppercase shrink-0 border ${
+                      gambleOutcome.won
+                        ? 'bg-emerald-500/25 border-emerald-300 text-emerald-200'
+                        : 'bg-rose-500/25 border-rose-400/60 text-rose-200'
+                    }`}
+                  >
+                    {gambleOutcome.won ? 'DOUBLED!' : 'BUSTED'}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(rewards.grinderBonusApplied || characterId === 'legoman2') && (
+              <div className="mb-2.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-950/90 via-blue-950/90 to-cyan-950/90 border border-cyan-300/60 text-center text-[11px] font-num font-bold text-cyan-100 tracking-wide">
+                SPIDER-LEGO GRINDER: +35% RANK XP · +50% COINS
+              </div>
+            )}
+
+            {/* Style Grade + Combo + Streak Strip */}
+            <div className="bg-[#041d30]/90 rounded-xl p-2.5 border border-cyan-300/25 flex items-center justify-between text-xs font-num text-cyan-200/80 mb-2.5 gap-2">
+              <div className="flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-amber-300" />
+                <span>Combo:</span>
+                <span className="text-amber-200 font-bold">{maxCombo}</span>
+              </div>
+              {styleInfo && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-cyan-200/80">Style:</span>
+                  <span className="font-display font-black italic text-base leading-none" style={{ color: styleInfo.color }}>
+                    {styleInfo.grade}
+                  </span>
+                  {styleBonusCoins > 0 && (
+                    <span className="text-[10px] text-amber-300 font-bold">+{styleBonusCoins}C</span>
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <Award className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Streak:</span>
+                <span className="text-cyan-200 font-bold">{rewards.updatedProfile.winStreak}</span>
+              </div>
+            </div>
+
+            {/* Mystery Crate Drop / Charge Progress */}
+            <div className="mb-2.5 p-2.5 rounded-xl bg-[#041d30]/90 border border-cyan-300/40">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-num">
+                <span className="flex items-center gap-1.5 font-bold text-cyan-100">
+                  <Box className="w-3.5 h-3.5 text-cyan-300" />
+                  {pendingCratesCount > 0 ? (
+                    <strong className="text-amber-300">
+                      {earnedCrate ? `${earnedCrate.toUpperCase()} CRATE DROPPED! ` : ''}
+                      ({pendingCratesCount} READY)
+                    </strong>
+                  ) : (
+                    <span>
+                      Mystery Crate Charge: <strong className="text-cyan-200">{crateCharge}%</strong>
+                      {crateChargeGain > 0 && <span className="text-emerald-300 ml-1">(+{crateChargeGain}%)</span>}
+                    </span>
+                  )}
+                </span>
+                {pendingCratesCount > 0 && onOpenCrates && (
+                  <button
+                    type="button"
+                    data-testid="btn-postmatch-open-crate"
+                    onClick={onOpenCrates}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-black uppercase text-[10px] cursor-pointer"
+                  >
+                    OPEN CRATE
+                  </button>
+                )}
+              </div>
+              {pendingCratesCount === 0 && (
+                <div className="w-full h-1.5 rounded-full bg-[#02121f] border border-cyan-300/20 mt-1.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-300"
+                    style={{ width: `${crateCharge}%` }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Next Fighter Unlock Progress / Instant Unlock CTA */}
+            {nextFighterGoal && (
+              <div
+                className={`mb-2.5 p-2.5 rounded-xl border ${
+                  unlockedFighterId === nextFighterGoal.id
+                    ? 'bg-emerald-950/60 border-emerald-300'
+                    : nextFighterGoal.canAfford
+                    ? 'bg-emerald-950/40 border-emerald-300/75'
+                    : 'bg-[#041d30]/90 border-cyan-300/20'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] font-num">
+                  <span className="font-bold text-cyan-50 truncate flex items-center gap-1.5">
+                    {unlockedFighterId === nextFighterGoal.id ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    ) : (
+                      <Unlock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {unlockedFighterId === nextFighterGoal.id
+                        ? `${nextFighterGoal.name.toUpperCase()} UNLOCKED!`
+                        : nextFighterGoal.canAfford
+                        ? `READY TO UNLOCK: ${nextFighterGoal.name.toUpperCase()}`
+                        : `NEXT UNLOCK: ${nextFighterGoal.name.toUpperCase()} (${nextFighterGoal.progressPercent}%)`}
+                    </span>
+                  </span>
+                  {unlockedFighterId !== nextFighterGoal.id && nextFighterGoal.canAfford && onUnlockNextFighter ? (
+                    <button
+                      type="button"
+                      data-testid="btn-postmatch-unlock-fighter"
+                      onClick={() => {
+                        if (onUnlockNextFighter(nextFighterGoal.id)) {
+                          setUnlockedFighterId(nextFighterGoal.id);
+                          setBurstKey((k) => k + 1);
+                          soundFx.playCharacterUnlock();
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-300 hover:bg-emerald-200 text-slate-950 font-black uppercase text-[10px] cursor-pointer shrink-0"
+                    >
+                      UNLOCK · {nextFighterGoal.price.toLocaleString()}C
+                    </button>
+                  ) : (
+                    <span className="text-[10px] text-amber-300 font-bold shrink-0">
+                      {nextFighterGoal.coinsRemaining.toLocaleString()} C LEFT
+                    </span>
+                  )}
+                </div>
+                {!nextFighterGoal.canAfford && (
+                  <div className="w-full h-1.5 rounded-full bg-[#02121f] border border-cyan-300/20 mt-1.5 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-300"
+                      style={{ width: `${nextFighterGoal.progressPercent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Skill Micro-Bonuses Breakdown */}
+            {microBonuses.length > 0 && (
+              <div className="mb-2.5 bg-[#041d30]/90 border border-amber-300/35 rounded-xl p-2.5 space-y-1">
+                <div className="text-[10px] font-num font-bold text-amber-300 uppercase tracking-wider">
+                  SKILL &amp; MATCH BONUSES
+                </div>
+                {microBonuses.map((b) => (
+                  <div key={b.id} className="flex items-center justify-between text-[11px] font-num">
+                    <span className="text-cyan-50 font-bold">{b.label}</span>
+                    <span className="text-amber-300 font-black">+{b.coins.toLocaleString()} C</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Fighter Mastery Gain / Level-Up */}
+            {masteryXpEarned > 0 && (
+              <div
+                className={`mb-2.5 px-3 py-1.5 rounded-xl border text-[11px] font-num flex items-center justify-between gap-2 ${
+                  newMasteryLevel > oldMasteryLevel
+                    ? 'bg-cyan-950/75 border-cyan-300 text-cyan-100'
+                    : 'bg-[#041d30]/90 border-cyan-300/25 text-cyan-100'
+                }`}
+              >
+                <span className="font-bold">
+                  {newMasteryLevel > oldMasteryLevel
+                    ? `MASTERY LEVEL UP! LV.${oldMasteryLevel} -> LV.${newMasteryLevel}`
+                    : `FIGHTER MASTERY · LV.${newMasteryLevel}`}
+                </span>
+                <span className="text-cyan-200 font-black">+{masteryXpEarned} MXP</span>
+              </div>
+            )}
+
+            {/* Newly Completed Quests / Trophies / Titles / Spin Token Strip */}
+            {(newlyCompletedQuests.length > 0 ||
+              newlyUnlockedTitles.length > 0 ||
+              newlyUnlockedAchievements.length > 0 ||
+              spinTokens > 0 ||
+              winsTowardNextSpin > 0) && (
+              <div className="mb-2.5 space-y-1.5">
+                {newlyCompletedQuests.map((q) => (
+                  <div
+                    key={q.id}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-300/60 text-[11px] font-num font-bold text-emerald-100 flex items-center justify-between gap-2"
+                  >
+                    <span>MISSION READY: {q.title}</span>
+                    <span className="text-amber-300">+{q.rewardCoins.toLocaleString()} C</span>
+                  </div>
+                ))}
+                {newlyUnlockedAchievements.map((a) => (
+                  <div
+                    key={a.id}
+                    className="px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-300/60 text-[11px] font-num font-bold text-amber-100 flex items-center justify-between gap-2"
+                  >
+                    <span>TROPHY READY: {a.title}</span>
+                    <span className="text-amber-300">+{a.rewardCoins.toLocaleString()} C</span>
+                  </div>
+                ))}
+                {newlyUnlockedTitles.map((t) => (
+                  <div
+                    key={t.id}
+                    className="px-3 py-1.5 rounded-xl bg-cyan-950/70 border border-cyan-300/60 text-[11px] font-num font-bold text-cyan-100 flex items-center justify-between gap-2"
+                  >
+                    <span>TITLE UNLOCKED: {t.name}</span>
+                    <span className="text-amber-300">CAREER</span>
+                  </div>
+                ))}
+                <div className="px-3 py-1.5 rounded-xl bg-[#041d30]/90 border border-rose-400/45 text-[11px] font-num flex items-center justify-between gap-2">
+                  <span className="text-rose-200 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-rose-300" />
+                    {spinTokens > 0 ? (
+                      <strong>{spinTokens} SUPPLY SPIN{spinTokens > 1 ? 'S' : ''} READY!</strong>
+                    ) : (
+                      <span>Next Free Spin: {winsTowardNextSpin}/3 Wins</span>
+                    )}
+                  </span>
+                  {spinTokens > 0 && onOpenWheel && (
+                    <button
+                      type="button"
+                      onClick={onOpenWheel}
+                      className="px-2 py-0.5 rounded-lg bg-rose-400 hover:bg-rose-300 text-slate-950 font-black uppercase text-[10px] cursor-pointer"
+                    >
+                      SPIN NOW
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Near-Miss "Almost There" Pull Strip */}
+            {nearMissHooks.length > 0 && (
+              <div className="mb-2.5 flex flex-wrap gap-1.5">
+                {nearMissHooks.slice(0, 2).map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex-1 min-w-[160px] px-2.5 py-1 rounded-lg bg-[#041d30]/90 border border-cyan-300/25 text-[10px] font-num font-bold text-center truncate"
+                    style={{ color: h.accentColor }}
+                  >
+                    {h.label}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Rank Progress Bar */}
+            <div className="bg-[#041d30]/90 rounded-xl p-3 border border-cyan-300/25 mb-3.5">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <div className="flex items-center gap-1.5 font-display font-bold uppercase text-sm">
+                  <span className="text-[10px] font-num rounded bg-[#02121f] px-1.5 py-0.5 text-cyan-100 border border-cyan-300/30">
+                    {currentRank.icon}
+                  </span>
+                  <span style={{ color: currentRank.color }}>{currentRank.name}</span>
+                </div>
+                {nextRank ? (
+                  <span className="text-[11px] font-num text-cyan-200/80">
+                    Next: <span className="text-white font-bold">{nextRank.name}</span>
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-num text-amber-300 font-bold">MAX RANK</span>
+                )}
+              </div>
+
+              <div className="w-full h-2.5 rounded-full bg-[#02121f] overflow-hidden p-0.5 border border-cyan-300/25">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${progress}%` }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-rose-400"
+                />
+              </div>
+
+              <div className="flex justify-between items-center text-[10px] font-num text-cyan-200/80 mt-1.5">
+                <span>{rewards.updatedProfile.xp.toLocaleString()} XP</span>
+                <span>{nextRank ? `${nextRank.requiredXp.toLocaleString()} XP` : 'Apex Level'}</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                data-testid="btn-postmatch-play-again"
+                onClick={onPlayAgain}
+                className="flex-1 py-3 px-4 rounded-xl sw-wave-cta font-display font-black text-base tracking-wider uppercase cursor-pointer flex items-center justify-center gap-2"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Play Next Match</span>
+              </button>
+              <button
+                type="button"
+                data-testid="btn-postmatch-main-menu"
+                onClick={onReturnToMenu}
+                className="py-3 px-5 rounded-xl bg-[#041d30] hover:bg-[#062d48] text-cyan-100 font-display font-bold text-sm uppercase tracking-wider transition-colors border border-cyan-300/35 hover:border-cyan-200 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <Home className="w-4 h-4" />
                 <span>Main Menu</span>

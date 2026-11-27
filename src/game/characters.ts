@@ -1,4 +1,4 @@
-export type CharacterId = 'white' | 'white2' | 'warrior' | 'warrior2' | 'aimbot' | 'gungirl' | 'tentacle' | 'tentacle2' | 'boxer' | 'lightning' | 'lightning2' | 'dragon' | 'dragon2' | 'bubblegum' | 'bubblegum2' | 'titan' | 'crag' | 'master' | 'light' | 'superman' | 'mech' | 'mecca' | 'cloner' | 'qattara' | 'spiderman' | 'monkeyking' | 'monkeyking2' | 'legoman' | 'legoman2' | 'legoman3' | 'gangster' | 'galaxyman' | 'elemental' | 'nova' | 'waterboy' | 'naruto' | 'narutorage1' | 'narutokurama';
+export type CharacterId = 'white' | 'white2' | 'beachdude' | 'warrior' | 'warrior2' | 'aimbot' | 'gungirl' | 'tentacle' | 'tentacle2' | 'boxer' | 'lightning' | 'lightning2' | 'dragon' | 'dragon2' | 'bubblegum' | 'bubblegum2' | 'titan' | 'crag' | 'master' | 'light' | 'superman' | 'mech' | 'mecca' | 'cloner' | 'qattara' | 'spiderman' | 'monkeyking' | 'monkeyking2' | 'legoman' | 'legoman2' | 'legoman3' | 'gangster' | 'galaxyman' | 'elemental' | 'nova' | 'waterboy' | 'naruto' | 'narutorage1' | 'narutokurama';
 
 export interface MoveInfo {
   name: string;
@@ -2138,9 +2138,67 @@ export const PLAYABLE_CHARACTERS: Record<CharacterId, CharacterConfig> = {
       range: 10.0,
     },
   },
+  beachdude: {
+    id: 'beachdude',
+    name: 'Beach Dude',
+    title: 'Summer Wind Chapter 1 · Pro Surfer',
+    tagline: 'Headliner of Summer Wind Chapter 1! Rides barrel-wave swells into melee, hurls curling turquoise waves, and unleashes 4 coastal Ultimates!',
+    color: '#06b6d4',
+    accentColor: '#ff5e5b',
+    speed: 9.8,
+    dashSpeed: 37,
+    comboCount: 5,
+    difficulty: 'Easy',
+    category: 'elemental',
+    price: 150000,
+    isFree: false,
+    ultimates: {
+      ult1: {
+        name: 'Hang-Ten Barrel Blitz',
+        command: 'ULT 1 (Key C)',
+        description: 'Carves across a roaring turquoise barrel wave for 3 hydro-slices before smashing the surfboard into a sunlit seafoam blast!',
+        damage: 162,
+        badge: 'Barrel Surf · 4-Hit Blitz',
+      },
+      ult2: {
+        name: 'Tropical Cyclone Whirlpool',
+        command: 'ULT 2 (Key V)',
+        description: 'Summons a golden-coral coastal vortex spinning the enemy 4 times before erupting a sky-high Reef Geyser!',
+        damage: 178,
+        badge: 'Cyclone Vortex · Reef Geyser',
+      },
+      ult3: {
+        name: 'Chapter 1: Endless Summer Tsunami',
+        command: 'ULT 3 (Key B)',
+        description: 'Calls 3 rolling beach-break geyser swells followed by a colossal sunlit Endless Summer Tsunami wall crash!',
+        damage: 198,
+        badge: 'Endless Summer · Tsunami',
+      },
+      ult4: {
+        name: 'Solar Surfboard Meteor Drop',
+        command: 'ULT 4 (Key N)',
+        description: 'Launches skyward atop a blazing solar-gold surfboard and meteor-dives into a shimmering tropical shockwave!',
+        damage: 218,
+        badge: '4th Ultimate · Solar Meteor',
+      },
+    },
+    moves: [
+      { name: '5-Hit Surfboard Reef Combo', command: 'Hit (Close 1-5)', description: 'Palm Strike (15) -> Sand Kick (18) -> Surfboard Spin-Slash (22) -> Overhead Board Slam (27) -> Breaking Wave Crash (36)!', damage: 118 },
+      { name: 'Far M1: Barrel Wave Crescent', command: 'Hit (Far > 130px, 1.1s CD)', description: 'Rides forward and hurls a fast curling turquoise wave crescent across the shoreline!', damage: 25 },
+      { name: 'Reef Geyser Launch', command: 'Up', description: 'Swings surfboard upward in a turquoise reef geyser that launches foes skyward', damage: 29 },
+      { name: 'Hang-Ten Surf Carve', command: 'Dash / Shift', description: 'Glides smoothly atop his striped surfboard with seafoam wake & hitstun breakout', damage: 0 },
+    ],
+    stats: {
+      speed: 9.7,
+      power: 9.5,
+      combos: 9.4,
+      range: 9.6,
+    },
+  },
 };
 
 export const CHARACTER_LIST: CharacterConfig[] = [
+  PLAYABLE_CHARACTERS.beachdude,
   PLAYABLE_CHARACTERS.white,
   PLAYABLE_CHARACTERS.white2,
   PLAYABLE_CHARACTERS.naruto,
@@ -2332,6 +2390,7 @@ export const FULL_BODY_CHARACTER_IDS: ReadonlySet<string> = new Set([
   'elemental',
   'nova',
   'waterboy',
+  'beachdude',
   'naruto',
   'narutorage1',
   'narutokurama',

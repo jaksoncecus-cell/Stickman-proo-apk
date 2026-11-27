@@ -545,9 +545,11 @@ export const OPPONENT_CHARACTERS: CharacterArchetype[] = [
   { id: 'naruto', name: 'Naruto', color: '#f97316', specialty: '1250 HP · Shadow Clones · Rasengan, Sage Rasenshuriken & Kurama', title: 'Shinobi Prodigy · Shadow Clones & Rasengan' },
   { id: 'narutorage1', name: 'Naruto Rage One', color: '#ef4444', specialty: '1400 HP · All-Fours Beast Crawl · Chakra Arm & Ninja Storm Ults', title: 'One-Tailed Kyuubi Cloak · Feral Ninja Storm' },
   { id: 'narutokurama', name: 'Naruto Kurama Mode', color: '#facc15', specialty: '1550 HP · Evolving Kurama Avatar · 8 Cinematic Ultimates', title: 'Nine-Tails Chakra Sovereign · 8 Evolving Ultimates' },
+  { id: 'beachdude', name: 'Beach Dude', color: '#06b6d4', specialty: '1280 HP · Barrel Wave Surf, Tropical Cyclone & Solar Meteor', title: 'Summer Wind Chapter 1 · Pro Surfer' },
 ];
 
 export const NEWER_BOT_CHARACTER_IDS = [
+  'beachdude',
   'gungirl',
   'warrior',
   'warrior2',
@@ -612,6 +614,7 @@ export const ALL_BOT_CHARACTER_IDS = [
   'elemental',
   'nova',
   'waterboy',
+  'beachdude',
   'naruto',
   'narutorage1',
   'narutokurama',
@@ -628,6 +631,7 @@ export function pickBotCharacterId(rand: number = Math.random()): BotPlayableCha
 export const WATER_BOT_CHARACTER_IDS: readonly BotPlayableCharacterId[] = ['waterboy'];
 
 export const POWERHOUSE_BOT_CHARACTER_IDS: readonly BotPlayableCharacterId[] = [
+  'beachdude',
   'legoman',
   'legoman2',
   'legoman3',
@@ -737,6 +741,7 @@ export function getCharacterMaxComboHits(characterId: string): number {
     characterId === 'galaxyman' ||
     characterId === 'nova' ||
     characterId === 'waterboy' ||
+    characterId === 'beachdude' ||
     characterId === 'naruto' ||
     characterId === 'narutorage1' ||
     characterId === 'gangster'
@@ -781,7 +786,8 @@ export function getCharacterKillComboUlt(characterId: string, outerEarthReady = 
     characterId === 'tentacle' ||
     characterId === 'spiderman' ||
     characterId === 'crag' ||
-    characterId === 'mecca'
+    characterId === 'mecca' ||
+    characterId === 'beachdude'
   ) {
     return 'ultimate_4';
   }
@@ -1106,6 +1112,7 @@ export function generateRandomOpponent(playerRankId: number): {
   const isNarutoRage1 = playableId === 'narutorage1';
   const isNaruto = playableId === 'naruto';
   const isWaterBoy = playableId === 'waterboy';
+  const isBeachDude = playableId === 'beachdude';
   const isNova = playableId === 'nova';
   const isElemental = playableId === 'elemental';
   const isMonkeyKing = playableId === 'monkeyking';
@@ -1147,6 +1154,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? 'Naruto Rage One'
       : isNaruto
       ? 'Naruto'
+      : isBeachDude
+      ? 'Beach Dude'
       : isWaterBoy
       ? 'Water Boy'
       : isNova
@@ -1216,6 +1225,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? '#ef4444'
       : isNaruto
       ? '#f97316'
+      : isBeachDude
+      ? '#06b6d4'
       : isWaterBoy
       ? '#0ea5e9'
       : isNova
@@ -1285,6 +1296,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? '1400 HP · All-Fours Crawl · Chakra Arm Grapple & Vermilion Rasengan'
       : isNaruto
       ? '1250 HP · Shadow Clones · Rasengan, Sage Rasenshuriken & Kurama'
+      : isBeachDude
+      ? '1280 HP · Barrel Wave Surf, Tropical Cyclone & Solar Meteor'
       : isWaterBoy
       ? '1200 HP · Hydro Geysers · Tidal Wave, Whirlpool & Tsunami'
       : isNova
@@ -1354,6 +1367,8 @@ export function generateRandomOpponent(playerRankId: number): {
       ? 'One-Tailed Kyuubi Cloak · Feral Ninja Storm'
       : isNaruto
       ? 'Shinobi Prodigy · Shadow Clones & Rasengan'
+      : isBeachDude
+      ? 'Summer Wind Chapter 1 · Pro Surfer'
       : isWaterBoy
       ? 'Hydro-Tidal Prodigy · Full Water Arsenal'
       : isNova

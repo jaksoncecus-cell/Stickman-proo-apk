@@ -2726,6 +2726,96 @@ export function calculateHitReaction(reactionType: string, fromDir: number): Hit
     damage = 118;
     color = '#cffafe';
     isHeavy = true;
+  } else if (reactionType === 'beachdude_hit_1') {
+    velX = fromDir * 5.5;
+    velY = 0;
+    damage = 15;
+    color = '#67e8f9';
+    isHeavy = false;
+  } else if (reactionType === 'beachdude_hit_2') {
+    velX = fromDir * 7;
+    velY = 0;
+    damage = 18;
+    color = '#fde047';
+    isHeavy = false;
+  } else if (reactionType === 'beachdude_hit_3') {
+    velX = fromDir * 9;
+    velY = -4;
+    damage = 22;
+    color = '#22d3ee';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_hit_4') {
+    velX = fromDir * 11.5;
+    velY = -7;
+    damage = 27;
+    color = '#ff5e5b';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_hit_5') {
+    velX = fromDir * 46;
+    velY = -19;
+    damage = 36;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_uppercut') {
+    velX = fromDir * 9;
+    velY = -35;
+    damage = 29;
+    color = '#67e8f9';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_far_wave') {
+    velX = fromDir * 22;
+    velY = -8;
+    damage = 25;
+    color = '#22d3ee';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult1_surge') {
+    velX = fromDir * 6.5;
+    velY = -3;
+    damage = 26;
+    color = '#67e8f9';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult1_crash') {
+    velX = fromDir * 58;
+    velY = -25;
+    damage = 84;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult2_spin') {
+    velX = fromDir * 2.5;
+    velY = -2;
+    damage = 23;
+    color = '#22d3ee';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult2_spout') {
+    velX = fromDir * 50;
+    velY = -35;
+    damage = 86;
+    color = '#ff5e5b';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult3_surge') {
+    velX = fromDir * 4.5;
+    velY = -6;
+    damage = 26;
+    color = '#67e8f9';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult3_tsunami') {
+    velX = fromDir * 64;
+    velY = -28;
+    damage = 120;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult4_drop') {
+    velX = fromDir * 4;
+    velY = -4;
+    damage = 28;
+    color = '#fde047';
+    isHeavy = true;
+  } else if (reactionType === 'beachdude_ult4_nova') {
+    velX = fromDir * 66;
+    velY = -32;
+    damage = 134;
+    color = '#ff5e5b';
+    isHeavy = true;
   } else if (reactionType === 'naruto_taijutsu_1') {
     velX = fromDir * 5;
     damage = 14;
@@ -3319,6 +3409,7 @@ export const GALAXYMAN_FAR_M1_COOLDOWN_FRAMES = 84; // 1.4 seconds at 60fps
 export const ELEMENTAL_FAR_M1_COOLDOWN_FRAMES = 84; // 1.4 seconds at 60fps
 export const NOVA_FAR_M1_COOLDOWN_FRAMES = 78; // 1.3 seconds at 60fps
 export const WATERBOY_FAR_M1_COOLDOWN_FRAMES = 72; // 1.2 seconds at 60fps
+export const BEACHDUDE_FAR_M1_COOLDOWN_FRAMES = 68; // 1.13 seconds at 60fps
 export const ELEMENTAL_OUTER_EARTH_COOLDOWN_FRAMES = 1080; // 18 seconds independent cooldown (no meter needed)
 
 export function canUseElementalOuterEarth(outerEarthCooldown: number): boolean {
@@ -3461,7 +3552,7 @@ export function computeFighterMaxHp(characterId: string): number {
   if (characterId === 'monkeyking2') return 1480;
   if (characterId === 'tentacle2' || characterId === 'narutorage1') return 1400;
   if (characterId === 'legoman' || characterId === 'elemental' || characterId === 'gangster') return 1350;
-  if (characterId === 'legoman2') return 1300;
+  if (characterId === 'legoman2' || characterId === 'beachdude') return 1280 + (characterId === 'legoman2' ? 20 : 0);
   if (characterId === 'tentacle' || characterId === 'warrior' || characterId === 'nova' || characterId === 'naruto') return 1250;
   if (characterId === 'titan' || characterId === 'galaxyman' || characterId === 'waterboy') return 1200;
   if (characterId === 'lightning2' || characterId === 'spiderman' || characterId === 'boxer' || characterId === 'gungirl' || characterId === 'monkeyking') return 1150;
@@ -3507,6 +3598,11 @@ export function applyHorizontalFriction(velX: number, state: string, isAirborne:
     state === 'waterboy_ult2_vortex' ||
     state === 'waterboy_ult3_rain' ||
     state === 'waterboy_ult3_crash' ||
+    state === 'far_m1_beachdude' ||
+    state === 'beachdude_ult1_surf' ||
+    state === 'beachdude_ult2_vortex' ||
+    state === 'beachdude_ult3_tsunami' ||
+    state === 'beachdude_ult4_meteor' ||
     state === 'tentacle2_ult3_webmatrix' ||
     state === 'tentacle2_ult4_orbitaldrop' ||
     state === 'far_m1_naruto' ||
@@ -3812,6 +3908,7 @@ const OFFENSIVE_STATE_PREFIXES = [
   'elemental_',
   'nova_',
   'waterboy_',
+  'beachdude_',
   'naruto_',
   'narutorage1_',
   'narutokurama_',

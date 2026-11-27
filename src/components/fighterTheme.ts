@@ -417,6 +417,21 @@ const FIGHTER_THEMES: Partial<Record<CharacterId, FighterVisualTheme>> = {
       4: 'ORBITAL [N]',
     },
   },
+  beachdude: {
+    code: 'SURF',
+    primary: '#06b6d4',
+    secondary: '#ff5e5b',
+    glow: 'rgba(6, 182, 212, 0.56)',
+    textOnPrimary: '#082f49',
+    badgeText: 'SUMMER CH.1 · 4 ULTS',
+    shortTrait: 'Surfboard Carves & Beach Waves',
+    ultSlotLabels: {
+      1: 'BARREL [C]',
+      2: 'CYCLONE [V]',
+      3: 'TSUNAMI [B]',
+      4: 'SOLAR [N]',
+    },
+  },
 };
 
 export function getFighterTheme(charOrId: CharacterConfig | CharacterId): FighterVisualTheme {

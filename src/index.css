@@ -349,13 +349,227 @@ input[type="range"].arcade-range::-moz-range-thumb {
   .animate-kinetic-sweep,
   .animate-ult-ready,
   .animate-pulse,
-  .animate-bounce {
+  .animate-bounce,
+  .sw-wave-drift,
+  .sw-wave-drift-slow,
+  .sw-sunbeam,
+  .sw-gleam,
+  .sw-float-bob,
+  .sw-burst-particle,
+  .sw-burst-pop {
     animation: none !important;
   }
 
   #game-msg,
   .combo-counter,
-  .ctrl-btn {
+  .ctrl-btn,
+  .sw-sun-card,
+  .sw-wave-cta {
     transition: none !important;
   }
 }
+
+/* ============================================================================
+   SUMMER WIND · CHAPTER 1 EVENT THEME (PRESERVED ALONGSIDE CLASSIC UI)
+   ============================================================================ */
+
+@keyframes sw-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-4.5%, -6px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sw-wave-drift-slow {
+  0% {
+    transform: translate3d(-3%, 2px, 0);
+  }
+  50% {
+    transform: translate3d(3.5%, -5px, 0);
+  }
+  100% {
+    transform: translate3d(-3%, 2px, 0);
+  }
+}
+
+@keyframes sw-sunbeam {
+  0%,
+  100% {
+    transform: translate3d(-2%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, 1.5%, 0) scale(1.04);
+  }
+}
+
+@keyframes sw-gleam {
+  0% {
+    transform: translate3d(-160%, 0, 0) skewX(-24deg);
+  }
+  45%,
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-24deg);
+  }
+}
+
+@keyframes sw-float-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes sw-burst-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.76);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.06);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, -14px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) scale(0.95);
+  }
+}
+
+@keyframes sw-burst-particle {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(0.5) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(var(--sw-tx, 40px), var(--sw-ty, -40px), 0) scale(1.08) rotate(140deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--sw-tx, 40px) * 1.18), calc(var(--sw-ty, -40px) * 1.18 + 18px), 0) scale(0.35) rotate(220deg);
+  }
+}
+
+.sw-wave-drift {
+  animation: sw-wave-drift 8.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sw-wave-drift-slow {
+  animation: sw-wave-drift-slow 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sw-sunbeam {
+  opacity: 0.56;
+  animation: sw-sunbeam 7s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sw-gleam {
+  animation: sw-gleam 3.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.sw-float-bob {
+  animation: sw-float-bob 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sw-burst-pop {
+  animation: sw-burst-pop 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sw-burst-particle {
+  animation: sw-burst-particle 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.sw-ocean-glass {
+  background: linear-gradient(160deg, rgba(6, 48, 75, 0.88), rgba(4, 28, 46, 0.92));
+  border: 1px solid rgba(103, 232, 249, 0.28);
+  box-shadow:
+    0 18px 42px -14px rgba(2, 24, 43, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.sw-sun-card {
+  background: linear-gradient(155deg, rgba(8, 60, 92, 0.9), rgba(5, 34, 56, 0.94));
+  border: 1px solid rgba(125, 211, 252, 0.3);
+  box-shadow:
+    0 16px 36px -12px rgba(2, 24, 43, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sw-sun-card:hover {
+  transform: translate3d(0, -3px, 0);
+  border-color: rgba(103, 232, 249, 0.65);
+  box-shadow:
+    0 22px 44px -12px rgba(6, 182, 212, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.sw-wave-cta {
+  background: linear-gradient(115deg, #fbbf24 0%, #fb7185 48%, #06b6d4 100%);
+  color: #06263d;
+  box-shadow:
+    0 12px 28px -6px rgba(6, 182, 212, 0.45),
+    0 6px 14px -4px rgba(251, 191, 36, 0.4),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sw-wave-cta:hover {
+  transform: translate3d(0, -2px, 0) scale(1.015);
+  filter: brightness(1.07);
+}
+
+.sw-wave-cta:active {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+/* Summer Wind arcade slider overrides */
+input[type="range"].sw-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 22px;
+}
+
+input[type="range"].sw-range::-webkit-slider-runnable-track {
+  height: 7px;
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.45), rgba(251, 191, 36, 0.55));
+  border: 1px solid rgba(186, 230, 253, 0.45);
+  border-radius: 6px;
+}
+
+input[type="range"].sw-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7.5px;
+  background: linear-gradient(135deg, #fde047, #ff5e5b);
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.78);
+  transition: transform 0.14s ease;
+}
+
+input[type="range"].sw-range::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+
