@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">Stickman Pro Combat</string>
+    <string name="mode_ranked">Ranked Match</string>
+    <string name="mode_quick">Quick Match</string>
+    <string name="mode_training">Training Dojo</string>
+    <string name="select_fighter">Choose Fighter</string>
+    <string name="fighter_stats">Fighter Stats</string>
+    <string name="btn_fight">FIGHT</string>
+    <string name="btn_rematch">REMATCH</string>
+    <string name="btn_home">MAIN MENU</string>
+    <string name="btn_claim">CLAIM</string>
+    <string name="btn_unlock">UNLOCK</string>
+    <string name="btn_select">SELECT</string>
+    <string name="victory_title">VICTORY</string>
+    <string name="defeat_title">DEFEAT</string>
+    <string name="draw_title">DRAW</string>
+    <string name="stat_speed">Speed</string>
+    <string name="stat_power">Power</string>
+    <string name="stat_combos">Combos</string>
+    <string name="stat_range">Range</string>
+    <string name="daily_rewards">Daily Missions</string>
+    <string name="spin_wheel">Supply Wheel</string>
+    <string name="victory_crates">Victory Crates</string>
+    <string name="rank_ladder">Rank Ladder</string>
+    <string name="training_dummy">Static Dummy</string>
+    <string name="training_sparring">Sparring Bot</string>
+    <string name="control_jab">JAB</string>
+    <string name="control_kick">KICK</string>
+    <string name="control_dash">DASH</string>
+    <string name="control_block">BLOCK</string>
+    <string name="control_skill">SKILL</string>
+    <string name="control_ult1">ULT 1</string>
+    <string name="control_ult2">ULT 2</string>
+</resources>
