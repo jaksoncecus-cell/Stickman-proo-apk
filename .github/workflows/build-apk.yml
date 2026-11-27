@@ -136,10 +136,10 @@ jobs:
             --target "${{ github.sha }}" \
             --latest \
             --notes "This is an automatically generated debug APK.
-- Built by GitHub Actions (Run #${{ github.run_number }}, Attempt #${{ github.run_attempt }}).
-- Source commit SHA: ${{ github.sha }}.
-- Intended for testing only (not a Play Store production release).
-- Signed with a temporary debug keystore."
+            - Built by GitHub Actions (Run #${{ github.run_number }}, Attempt #${{ github.run_attempt }}).
+            - Source commit SHA: ${{ github.sha }}.
+            - Intended for testing only (not a Play Store production release).
+            - Signed with a temporary debug keystore."
 
           echo "Release created successfully."
           RELEASE_URL="https://github.com/${{ github.repository }}/releases/tag/$TAG_NAME"
